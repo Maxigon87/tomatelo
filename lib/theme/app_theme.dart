@@ -5,17 +5,17 @@ final ValueNotifier<ThemeMode> themeModeNotifier =
     ValueNotifier<ThemeMode>(ThemeMode.dark);
 
 class AppTheme {
-  // === Dark Palette Tokens ===
-  static const Color darkBackground = Color(0xFF081325); // Deep Oceanic Slate
-  static const Color darkSurfaceLowest = Color(0xFF040E20);
-  static const Color darkSurfaceLow = Color(0xFF111C2E);
-  static const Color darkSurfaceContainer = Color(0xFF152032);
-  static const Color darkSurfaceHigh = Color(0xFF202A3D);
-  static const Color darkSurfaceHighest = Color(0xFF2B3548);
-  static const Color darkSurfaceBright = Color(0xFF2F394D);
+  // === Dark Palette Tokens (All-Black OLED + Glassmorphism) ===
+  static const Color darkBackground = Color(0xFF050507); // Deep All Black OLED
+  static const Color darkSurfaceLowest = Color(0xFF050507);
+  static const Color darkSurfaceLow = Color(0xFF0B0B0F);
+  static const Color darkSurfaceContainer = Color(0x0AFFFFFF); // rgba(255,255,255,0.04)
+  static const Color darkSurfaceHigh = Color(0x14FFFFFF); // rgba(255,255,255,0.08)
+  static const Color darkSurfaceHighest = Color(0x1FFFFFFF);
+  static const Color darkSurfaceBright = Color(0x29FFFFFF);
 
-  static const Color darkOnSurface = Color(0xFFD8E2FC);
-  static const Color darkOnSurfaceVariant = Color(0xFFBDC8D1);
+  static const Color darkOnSurface = Color(0xFFF8FAFC); // High contrast white
+  static const Color darkOnSurfaceVariant = Color(0xFF94A3B8); // Muted slate
 
   // === Light Palette Tokens ===
   // Fondo celeste agua claro para light:
@@ -46,11 +46,13 @@ class AppTheme {
   static Color get onSurfaceVariant => isLightMode ? lightOnSurfaceVariant : darkOnSurfaceVariant;
 
   // Brand Accents (const for compile-time performance)
-  static const Color primaryAqua = Color(0xFF38BDF8);
-  static const Color primaryAquaDim = Color(0xFF7BD0FF);
-  static const Color secondaryCoral = Color(0xFFFB7185);
-  static const Color tertiaryMint = Color(0xFF34D399);
-  static const Color tertiaryMintBright = Color(0xFF4EE6AA);
+  static const Color primaryAqua = Color(0xFF00E5FF); // Electric Cyan (Water)
+  static const Color primaryAquaDim = Color(0xFF38BDF8);
+  static const Color secondaryCoral = Color(0xFFFF4D6D); // Warm Coral/Red (Streak/Lives)
+  static const Color tertiaryMint = Color(0xFF10B981); // Emerald Mint (Healthy Food)
+  static const Color tertiaryMintBright = Color(0xFF34D399);
+  static const Color creatineViolet = Color(0xFFA855F7); // Soft Violet (Creatine)
+  static const Color streakAmber = Color(0xFFF59E0B); // Warm Amber (Streak Flame)
 
   // Backward compatibility color aliases
   static const Color primaryBlue = primaryAqua;
@@ -76,19 +78,19 @@ class AppTheme {
       scaffoldBackgroundColor: darkBackground,
       colorScheme: const ColorScheme.dark(
         surface: darkBackground,
-        primary: Color(0xFF38BDF8),
-        secondary: Color(0xFFFB7185),
-        tertiary: Color(0xFF34D399),
+        primary: primaryAqua,
+        secondary: secondaryCoral,
+        tertiary: tertiaryMint,
         onSurface: darkOnSurface,
         onSurfaceVariant: darkOnSurfaceVariant,
       ),
       textTheme: textTheme,
       cardTheme: CardThemeData(
         color: darkSurfaceContainer,
-        elevation: 8,
-        shadowColor: Colors.black.withValues(alpha: 0.35),
+        elevation: 0,
+        shadowColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(24),
           side: BorderSide(
             color: Colors.white.withValues(alpha: 0.08),
             width: 1,

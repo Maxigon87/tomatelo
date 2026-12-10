@@ -632,6 +632,30 @@ class StorageService {
     return prefs.getBool(_healthConnectLinkedKey) ?? false;
   }
 
+  Future<void> saveMinimalFoods(String dateKey, List<String> foods) async {
+    final prefs = await SharedPreferences.getInstance();
+    final key = 'minimal_foods_$dateKey';
+    await prefs.setStringList(key, foods);
+    await _syncToFirestore(key, foods);
+  }
+
+  Future<List<String>> getMinimalFoods(String dateKey) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getStringList('minimal_foods_$dateKey') ?? [];
+  }
+
+  Future<void> saveMinimalCreatine(String dateKey, bool taken) async {
+    final prefs = await SharedPreferences.getInstance();
+    final key = 'minimal_creatine_$dateKey';
+    await prefs.setBool(key, taken);
+    await _syncToFirestore(key, taken);
+  }
+
+  Future<bool> getMinimalCreatine(String dateKey) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool('minimal_creatine_$dateKey') ?? false;
+  }
+
   Future<void> clearAll() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();

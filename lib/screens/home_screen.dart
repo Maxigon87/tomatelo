@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -21,6 +22,7 @@ import 'package:tomatelo/widgets/nutrition_tracker_card.dart';
 import 'package:tomatelo/widgets/water_tracker_card.dart';
 import 'package:tomatelo/widgets/water_radial_gauge.dart';
 import 'package:tomatelo/widgets/water_timeline_chart.dart';
+import 'package:tomatelo/widgets/minimal_today_dashboard.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -55,6 +57,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   List<Map<String, dynamic>> _consumedFoodsYesterday = [];
   List<String> _drinkTimestamps = [];
   String? _pendingLivesMessage;
+  Set<String> _selectedFoodIds = {};
+  bool _creatineTakenToday = false;
 
   late final ConfettiController _confettiController;
   StreamSubscription<DocumentSnapshot>? _userSubscription;
@@ -69,6 +73,40 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _confettiController = ConfettiController(duration: const Duration(seconds: 3));
     _startAdvisorRefresh();
     _initializeScreen();
+    _loadDailyMinimalHabits();
+  }
+
+  String _todayKeySuffix() {
+    final now = DateTime.now();
+    return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _loadDailyMinimalHabits() async {
+    final key = _todayKeySuffix();
+    final foods = await _storageService.getMinimalFoods(key);
+    final creatine = await _storageService.getMinimalCreatine(key);
+    if (!mounted) return;
+    setState(() {
+      _selectedFoodIds = foods.toSet();
+      _creatineTakenToday = creatine;
+    });
+  }
+
+  Future<void> _toggleFoodChip(String id) async {
+    final updated = Set<String>.from(_selectedFoodIds);
+    if (updated.contains(id)) {
+      updated.remove(id);
+    } else {
+      updated.add(id);
+    }
+    setState(() => _selectedFoodIds = updated);
+    await _storageService.saveMinimalFoods(_todayKeySuffix(), updated.toList());
+  }
+
+  Future<void> _toggleCreatine() async {
+    final next = !_creatineTakenToday;
+    setState(() => _creatineTakenToday = next);
+    await _storageService.saveMinimalCreatine(_todayKeySuffix(), next);
   }
 
   @override
@@ -856,6 +894,63 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final safeGoalGlasses = _dailyGoal > 0 ? _dailyGoal : 10;
+    final todayIndex = (DateTime.now().weekday - 1).clamp(0, 6);
+    final weeklyCompleted = List<bool>.generate(7, (i) {
+      if (i < _weeklyData.length) {
+        return _weeklyData[i] >= safeGoalGlasses;
+      }
+      return false;
+    });
+
+    return Scaffold(
+      backgroundColor: AppTheme.background,
+      body: MinimalTodayDashboard(
+        streak: _waterStreak,
+        lives: _lives,
+        weeklyCompleted: weeklyCompleted,
+        todayWeekdayIndex: todayIndex,
+        currentMl: _glassesToday * 250,
+        goalMl: safeGoalGlasses * 250,
+        selectedFoodIds: _selectedFoodIds,
+        creatineTaken: _creatineTakenToday,
+        activeDockIndex: 0,
+        onAdd250: _incrementGlasses,
+        onAdd500: () {
+          _incrementGlasses();
+          _incrementGlasses();
+        },
+        onUndoWater: () => _decrementGlasses(),
+        onToggleFood: _toggleFoodChip,
+        onToggleCreatine: _toggleCreatine,
+        isLightMode: themeModeNotifier.value == ThemeMode.light,
+        onToggleTheme: () async {
+          final nextMode = themeModeNotifier.value == ThemeMode.light
+              ? ThemeMode.dark
+              : ThemeMode.light;
+          themeModeNotifier.value = nextMode;
+          await _storageService.saveThemeMode(
+            nextMode == ThemeMode.light ? 'light' : 'dark',
+          );
+          if (mounted) setState(() {});
+        },
+        onSelectDock: (index) async {
+          if (index == 1) {
+            _showLivesDialog();
+          } else if (index == 2) {
+            await Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const SetupScreen(skipAutoRedirect: true),
+              ),
+            );
+            _initializeScreen();
+          }
+        },
+      ),
+    );
+  }
+
+  Widget _legacyBuildUnused(BuildContext context) {
     return ValueListenableBuilder<double>(
       valueListenable: _pagePosition,
       builder: (context, position, child) {

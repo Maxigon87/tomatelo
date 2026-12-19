@@ -173,56 +173,72 @@ class AxoThemeToggleButton extends StatelessWidget {
 
 class AxoStreakBadge extends StatelessWidget {
   final int days;
+  final VoidCallback? onTap;
 
-  const AxoStreakBadge({super.key, required this.days});
+  const AxoStreakBadge({super.key, required this.days, this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AxoColors.secondaryContainer,
-        border: Border.all(color: AxoColors.surfaceDim, width: 2),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x99000000),
-            offset: Offset(0, 2),
-            blurRadius: 0,
-          ),
-        ],
-      ),
+    Color bg = AxoColors.secondaryContainer;
+    Color fg = AxoColors.onSecondaryContainer;
+    Color borderCol = AxoColors.surfaceDim;
+
+    if (days >= 30) {
+      bg = const Color(0xFFB45309);
+      fg = const Color(0xFFFEF08A);
+      borderCol = const Color(0xFFFDE047);
+    } else if (days >= 20) {
+      bg = const Color(0xFF475569);
+      fg = const Color(0xFFF8FAFC);
+      borderCol = const Color(0xFFE2E8F0);
+    } else if (days >= 10) {
+      bg = const Color(0xFF92400E);
+      fg = const Color(0xFFFDE68A);
+      borderCol = const Color(0xFFF59E0B);
+    }
+
+    return GestureDetector(
+      onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(
-              color: AxoColors.secondary.withValues(alpha: 0.55),
-              width: 2,
-            ),
-            left: BorderSide(
-              color: AxoColors.secondary.withValues(alpha: 0.55),
-              width: 2,
-            ),
-            right: const BorderSide(color: Color(0x66000000), width: 2),
-            bottom: const BorderSide(color: Color(0x66000000), width: 2),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.local_fire_department_rounded,
-              size: 16,
-              color: AxoColors.onSecondaryContainer,
-            ),
-            const SizedBox(width: 5),
-            Text(
-              '$days ${days == 1 ? 'día' : 'días'}',
-              style: AxoColors.pixel(
-                size: 11,
-                color: AxoColors.onSecondaryContainer,
-              ),
+          color: bg,
+          border: Border.all(color: borderCol, width: 2),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x99000000),
+              offset: Offset(0, 2),
+              blurRadius: 0,
             ),
           ],
+        ),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(color: fg.withValues(alpha: 0.45), width: 2),
+              left: BorderSide(color: fg.withValues(alpha: 0.45), width: 2),
+              right: const BorderSide(color: Color(0x66000000), width: 2),
+              bottom: const BorderSide(color: Color(0x66000000), width: 2),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.local_fire_department_rounded,
+                size: 16,
+                color: fg,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                '$days ${days == 1 ? 'DÍA' : 'DÍAS'}',
+                style: AxoColors.pixel(
+                  size: 11,
+                  color: fg,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

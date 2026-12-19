@@ -18,27 +18,63 @@ export function ThemeToggleButton({ isDark, onToggle }) {
   );
 }
 
-export function StreakBadge({ days }) {
+export function StreakBadge({ days, onClick }) {
+  let tierStyle = {
+    backgroundColor: '#4F319C',
+    color: '#E8DDFF',
+    borderColor: '#0A0E13',
+    boxShadow:
+      'inset 2px 2px 0 rgba(206, 189, 255, 0.45), inset -2px -2px 0 rgba(0,0,0,0.45), 0 2px 0 rgba(0,0,0,0.65)',
+  };
+
+  if (days >= 30) {
+    // Oro
+    tierStyle = {
+      backgroundColor: '#B45309',
+      color: '#FEF08A',
+      borderColor: '#FDE047',
+      boxShadow:
+        'inset 2px 2px 0 rgba(254, 240, 138, 0.55), inset -2px -2px 0 rgba(0,0,0,0.5), 0 2px 0 rgba(0,0,0,0.65)',
+    };
+  } else if (days >= 20) {
+    // Plata
+    tierStyle = {
+      backgroundColor: '#475569',
+      color: '#F8FAFC',
+      borderColor: '#E2E8F0',
+      boxShadow:
+        'inset 2px 2px 0 rgba(248, 250, 252, 0.5), inset -2px -2px 0 rgba(0,0,0,0.5), 0 2px 0 rgba(0,0,0,0.65)',
+    };
+  } else if (days >= 10) {
+    // Bronce
+    tierStyle = {
+      backgroundColor: '#92400E',
+      color: '#FDE68A',
+      borderColor: '#F59E0B',
+      boxShadow:
+        'inset 2px 2px 0 rgba(253, 230, 138, 0.45), inset -2px -2px 0 rgba(0,0,0,0.5), 0 2px 0 rgba(0,0,0,0.65)',
+    };
+  }
+
   return (
-    <span
-      role="status"
-      className="inline-flex items-center gap-1.5 bg-secondary-container text-on-secondary-container border-2 border-surface-dim px-2.5 py-1.5 font-pixel text-[11px] tabular-nums shrink-0"
-      style={{
-        boxShadow:
-          'inset 2px 2px 0 rgba(206, 189, 255, 0.45), inset -2px -2px 0 rgba(0,0,0,0.45), 0 2px 0 rgba(0,0,0,0.65)',
-      }}
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="Ver detalles de racha y escudos"
+      className="mc-btn inline-flex items-center gap-1.5 border-2 px-2.5 py-1.5 font-pixel text-[11px] tabular-nums shrink-0"
+      style={tierStyle}
     >
       <span
-        className="material-symbols-outlined text-body-md"
+        className={`material-symbols-outlined text-body-md ${days > 0 ? 'animate-pulse' : ''}`}
         style={{ fontVariationSettings: "'FILL' 1" }}
         aria-hidden="true"
       >
         local_fire_department
       </span>
       <span>
-        {days} {days === 1 ? 'día' : 'días'}
+        {days} {days === 1 ? 'DÍA' : 'DÍAS'}
       </span>
-    </span>
+    </button>
   );
 }
 

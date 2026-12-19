@@ -27,7 +27,11 @@ class AxoStore extends ChangeNotifier {
 
   bool heatActiveToday = false;
   List<int> todayHistoryStack = [];
+  List<Map<String, dynamic>> todayLogs = [];
   Map<String, int> dailyIntakeByDate = {}; // 'YYYY-MM-DD' -> ml
+  int streakLives = 2;
+  List<String> savedDates = [];
+  int bestStreak = 0;
 
   bool remindersEnabled = true;
   String wakeTime = '07:30';
@@ -149,6 +153,34 @@ class AxoStore extends ChangeNotifier {
     return count;
   }
 
+  int get bestStreakDays {
+    final keys = dailyIntakeByDate.keys.toList()..sort();
+    int best = 0;
+    int current = 0;
+    DateTime? prevDate;
+    for (final k in keys) {
+      final ml = dailyIntakeByDate[k] ?? 0;
+      final target = k == todayKey
+          ? (effectiveGoalMl * 0.8).round()
+          : (baseGoalMl * 0.8).round();
+      if (ml >= target) {
+        final dt = DateTime.tryParse(k);
+        if (dt != null && prevDate != null) {
+          final diff = dt.difference(prevDate).inDays;
+          current = diff == 1 ? current + 1 : 1;
+        } else {
+          current = 1;
+        }
+        prevDate = dt;
+        if (current > best) best = current;
+      } else {
+        current = 0;
+        prevDate = null;
+      }
+    }
+    return math.max(best, streakDays);
+  }
+
   Map<String, dynamic> _toMap() {
     return {
       'authMode': authMode.name,
@@ -164,7 +196,11 @@ class AxoStore extends ChangeNotifier {
       'heatDate': todayKey,
       'heatActiveToday': heatActiveToday,
       'todayHistoryStack': todayHistoryStack,
+      'todayLogs': todayLogs,
       'dailyIntakeByDate': dailyIntakeByDate,
+      'streakLives': streakLives,
+      'savedDates': savedDates,
+      'bestStreak': bestStreak,
       'remindersEnabled': remindersEnabled,
       'wakeTime': wakeTime,
       'sleepTime': sleepTime,
@@ -209,15 +245,26 @@ class AxoStore extends ChangeNotifier {
       heatActiveToday = (map['heatActiveToday'] as bool?) ?? false;
       final rawStack = (map['todayHistoryStack'] as List?) ?? [];
       todayHistoryStack = rawStack.map((e) => (e as num).toInt()).toList();
+      final rawLogs = (map['todayLogs'] as List?) ?? [];
+      todayLogs = rawLogs
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
     } else {
       heatActiveToday = false;
       todayHistoryStack = [];
+      todayLogs = [];
     }
 
     final rawMap = (map['dailyIntakeByDate'] as Map?) ?? {};
     dailyIntakeByDate = rawMap.map(
       (k, v) => MapEntry(k.toString(), (v as num).toInt()),
     );
+    streakLives = ((map['streakLives'] as num?)?.toInt() ?? 2).clamp(0, 3);
+    savedDates = ((map['savedDates'] as List?) ?? [])
+        .map((e) => e.toString())
+        .toList();
+    bestStreak = (map['bestStreak'] as num?)?.toInt() ?? 0;
 
     remindersEnabled = (map['remindersEnabled'] as bool?) ?? true;
     wakeTime = (map['wakeTime'] as String?) ?? '07:30';
@@ -509,11 +556,15 @@ class AxoStore extends ChangeNotifier {
 
   // === Acciones de Hidratación, Perfil y Mascotas ===
 
-  Future<void> addWater(int ml) async {
+  Future<void> addWater(int ml, {String label = 'Otro'}) async {
     if (ml <= 0) return;
+    final now = DateTime.now();
+    final time =
+        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
     final next = currentMl + ml;
     dailyIntakeByDate[todayKey] = next;
     todayHistoryStack.add(ml);
+    todayLogs.add({'ml': ml, 'label': label, 'time': time});
     notifyListeners();
     await _persist();
   }
@@ -521,7 +572,23 @@ class AxoStore extends ChangeNotifier {
   Future<void> undoLastWater() async {
     if (todayHistoryStack.isEmpty) return;
     final last = todayHistoryStack.removeLast();
+    if (todayLogs.isNotEmpty) {
+      todayLogs.removeLast();
+    }
     dailyIntakeByDate[todayKey] = math.max(0, currentMl - last);
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> removeLogAt(int index) async {
+    if (index < 0 || index >= todayLogs.length) return;
+    final removed = todayLogs.removeAt(index);
+    final ml = (removed['ml'] as num?)?.toInt() ?? 0;
+    final stackIdx = todayHistoryStack.lastIndexOf(ml);
+    if (stackIdx != -1) {
+      todayHistoryStack.removeAt(stackIdx);
+    }
+    dailyIntakeByDate[todayKey] = math.max(0, currentMl - ml);
     notifyListeners();
     await _persist();
   }
@@ -542,6 +609,12 @@ class AxoStore extends ChangeNotifier {
     notifyListeners();
     await _persist();
     await _rescheduleSystemNotification();
+  }
+
+  Future<void> setDayIntake(String dateKeyStr, int ml) async {
+    dailyIntakeByDate[dateKeyStr] = math.max(0, ml);
+    notifyListeners();
+    await _persist();
   }
 
   Future<void> toggleTheme() async {

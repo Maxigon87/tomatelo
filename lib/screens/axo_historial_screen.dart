@@ -208,23 +208,23 @@ class _AxoHistorialScreenState extends State<AxoHistorialScreen>
                 children: [
                   Expanded(
                     child: McPanel(
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.all(12),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Promedio diario',
+                            'Promedio',
                             style: AxoColors.jakarta(
-                              size: 12,
+                              size: 11,
                               weight: FontWeight.w500,
                               color: AxoColors.onSurfaceVariant,
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 6),
                           Text(
                             '${_formatThousands(avgDailyMl)} ml',
                             style: AxoColors.pixel(
-                              size: 14,
+                              size: 12,
                               color: AxoColors.primary,
                             ),
                           ),
@@ -232,27 +232,54 @@ class _AxoHistorialScreenState extends State<AxoHistorialScreen>
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: McPanel(
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.all(12),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Metas cumplidas',
+                            'Metas',
                             style: AxoColors.jakarta(
-                              size: 12,
+                              size: 11,
                               weight: FontWeight.w500,
                               color: AxoColors.onSurfaceVariant,
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 6),
                           Text(
-                            '$metWeekDays / 7 días',
+                            '$metWeekDays / 7 d',
                             style: AxoColors.pixel(
-                              size: 14,
+                              size: 12,
                               color: AxoColors.secondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: McPanel(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Mejor racha',
+                            style: AxoColors.jakarta(
+                              size: 11,
+                              weight: FontWeight.w500,
+                              color: AxoColors.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            '${store.bestStreakDays} ${store.bestStreakDays == 1 ? 'día' : 'días'}',
+                            style: AxoColors.pixel(
+                              size: 12,
+                              color: AxoColors.tertiary,
                             ),
                           ),
                         ],
@@ -508,18 +535,30 @@ class _AxoHistorialScreenState extends State<AxoHistorialScreen>
                           borderCol = AxoColors.outlineVariant;
                         }
 
-                        return Container(
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: bg,
-                            border: Border.all(color: borderCol, width: 2),
-                          ),
-                          child: Text(
-                            '$dayNum',
-                            style: AxoColors.mono(
-                              size: 12,
-                              weight: FontWeight.w600,
-                              color: fg,
+                        return GestureDetector(
+                          onTap: isFuture
+                              ? null
+                              : () => _showEditDayDialog(
+                                    context,
+                                    dateKey: dKey,
+                                    label:
+                                        '$dayNum de ${_fullMonths[today.month - 1]}',
+                                    initialMl: ml,
+                                    goalMl: goalMl,
+                                  ),
+                          child: Container(
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: bg,
+                              border: Border.all(color: borderCol, width: 2),
+                            ),
+                            child: Text(
+                              '$dayNum',
+                              style: AxoColors.mono(
+                                size: 12,
+                                weight: FontWeight.w600,
+                                color: fg,
+                              ),
                             ),
                           ),
                         );
@@ -556,6 +595,108 @@ class _AxoHistorialScreenState extends State<AxoHistorialScreen>
             ],
           ),
         ),
+      ),
+    );
+  }
+  Future<void> _showEditDayDialog(
+    BuildContext context, {
+    required String dateKey,
+    required String label,
+    required int initialMl,
+    required int goalMl,
+  }) async {
+    int draftMl = initialMl;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          return AlertDialog(
+            backgroundColor: AxoColors.surfaceContainer,
+            title: Text(label, style: AxoColors.pixel(size: 14)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '${(draftMl / 1000).toStringAsFixed(1)} / ${(goalMl / 1000).toStringAsFixed(1)} L',
+                  style: AxoColors.mono(size: 18, color: AxoColors.primary),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: McButton(
+                        onTap: () => setDialogState(
+                          () => draftMl = math.max(0, draftMl - 250),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(
+                          '-250',
+                          textAlign: TextAlign.center,
+                          style: AxoColors.pixel(
+                            size: 10,
+                            color: AxoColors.secondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: McButton(
+                        onTap: () => setDialogState(() => draftMl += 250),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(
+                          '+250',
+                          textAlign: TextAlign.center,
+                          style: AxoColors.pixel(
+                            size: 10,
+                            color: AxoColors.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: McButton(
+                        onTap: () => setDialogState(() => draftMl += 500),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(
+                          '+500',
+                          textAlign: TextAlign.center,
+                          style: AxoColors.pixel(
+                            size: 10,
+                            color: AxoColors.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: Text(
+                  'Cancelar',
+                  style: AxoColors.jakarta(
+                    size: 12,
+                    color: AxoColors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () async {
+                  await widget.store.setDayIntake(dateKey, draftMl);
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                },
+                child: Text(
+                  'GUARDAR',
+                  style: AxoColors.pixel(size: 11, color: AxoColors.primary),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

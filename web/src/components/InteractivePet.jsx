@@ -34,7 +34,7 @@ export function InteractivePet({
       timerRef.current = setTimeout(() => {
         setIsDizzy(false);
         setAnimClass('');
-      }, 1150);
+      }, 2400);
       return;
     }
 

@@ -1,9 +1,9 @@
+import { useEffect, useRef, useState } from 'react';
 import { InteractivePet } from '../components/InteractivePet';
 import { PixelWaterCircle } from '../components/PixelWaterCircle';
 import { StreakBadge, PixelSwitch, ThemeToggleButton } from '../components/CommonUI';
-import { triggerPixelWaterSplash } from '../utils/pixelWaterSplash';
-
-const CIRCUMFERENCE = 590.62;
+import { StreakModal } from '../components/StreakModal';
+import { triggerPixelWaterSplash, triggerHeartBurst } from '../utils/pixelWaterSplash';
 
 function formatSpanishDate(dt) {
   const weekdays = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
@@ -24,6 +24,13 @@ function formatSpanishDate(dt) {
   return `${weekdays[dt.getDay()]}, ${dt.getDate()} de ${months[dt.getMonth()]}`;
 }
 
+function getVesselIcon(label) {
+  if (label === 'Vaso') return 'local_drink';
+  if (label === 'Botella') return 'water_bottle';
+  if (label === 'Termo') return 'water_full';
+  return 'water_drop';
+}
+
 export function InicioScreen({ store }) {
   const {
     state,
@@ -35,12 +42,79 @@ export function InicioScreen({ store }) {
     streakDays,
     addWater,
     undoLastWater,
+    removeLogAt,
     toggleHeat,
   } = store;
 
+  const [showCustomModal, setShowCustomModal] = useState(false);
+  const [showStreakModal, setShowStreakModal] = useState(false);
+  const [customMl, setCustomMl] = useState('350');
+  const [pointerX, setPointerX] = useState(null);
+  const [confettiKey, setConfettiKey] = useState(0);
+  const [customPhraseIdx, setCustomPhraseIdx] = useState(null);
+  const [fishCaught, setFishCaught] = useState(false);
+  const [undoFlash, setUndoFlash] = useState(false);
+  const prevPctRef = useRef(progressPercent);
+
+  useEffect(() => {
+    const prev = prevPctRef.current;
+    if ((prev < 80 && progressPercent >= 80) || (prev < 100 && progressPercent >= 100)) {
+      setConfettiKey((k) => k + 1);
+      if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
+      const t = setTimeout(() => setConfettiKey(0), 1500);
+      prevPctRef.current = progressPercent;
+      return () => clearTimeout(t);
+    }
+    prevPctRef.current = progressPercent;
+    return undefined;
+  }, [progressPercent]);
+
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const parseMin = (hhmm, fb) => {
+    const [h, m] = (hhmm || '').split(':').map(Number);
+    return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : fb;
+  };
+  const wakeMin = parseMin(state.wakeTime, 7 * 60 + 30);
+  const sleepMin = parseMin(state.sleepTime, 23 * 60);
+  const isSleepTime =
+    wakeMin < sleepMin
+      ? nowMin < wakeMin || nowMin >= sleepMin
+      : nowMin >= sleepMin && nowMin < wakeMin;
+
+  const extraPhrases = [
+    `¡Sigue así, ${state.userName}! Cada sorbo cuenta.`,
+    `${petDisplayName} te cuida la racha hoy.`,
+    'Hidratarse mejora tu energía y enfoque.',
+    '¡Un vasito más y sumamos puntos!',
+    `¡Qué buen ritmo llevas, ${state.userName}!`,
+    `${petDisplayName} está orgulloso de tu constancia.`,
+    'El agua es el mejor combustible para tu día.',
+    'Pequeños sorbos, grandes resultados.',
+    `¡Hoy es un gran día para cuidar a ${petDisplayName}!`,
+    'Tu cuerpo te lo agradece en cada vaso.',
+    '¡Más agua, menos cansancio!',
+    `¡Vamos ${state.userName}, esa racha se ve increíble!`,
+    'Pausa de 5 segundos: respira y toma agua.',
+    `${petDisplayName} dice: ¡salud con agüita fresca!`,
+    'Cada gota suma para tu mejor versión.',
+    '¡Nivel de hidratación subiendo!',
+    'No esperes a tener sed para tomar un sorbo.',
+    `¡Eres imparable, ${state.userName}!`,
+    `${petDisplayName} baila de felicidad con cada vaso.`,
+    'Agua = mente clara y cuerpo activo.',
+    '¡Un brindis por tu salud de hoy!',
+    'Recarga tu tanque, recarga tu energía.',
+    `${petDisplayName} te manda un abrazo acuático.`,
+    '¡Vas directo hacia el 100%!',
+  ];
+
   let mood = 'steady';
   let moodText = `${petDisplayName} está contento. ¡Un par de sorbos más!`;
-  if (progressPercent < 40) {
+  if (isSleepTime) {
+    mood = 'steady';
+    moodText = 'Z z z... ¡A dormir, mañana seguimos!';
+  } else if (progressPercent < 40) {
     mood = 'thirsty';
     moodText = `${petDisplayName} tiene un poco de sed. ¡Toma un vaso!`;
   } else if (progressPercent >= 100) {
@@ -51,10 +125,21 @@ export function InicioScreen({ store }) {
     moodText = '¡Racha asegurada! Vas por el 100%';
   }
 
+  if (customPhraseIdx !== null) {
+    moodText = extraPhrases[customPhraseIdx % extraPhrases.length];
+  }
+
   const isFloatingPet = ['moon', 'blackhole', 'star'].includes(state.petType);
   const isInWater = progressRatio >= 0.45;
   const shouldFloat = isFloatingPet || isInWater;
   const canUndo = state.todayHistoryStack.length > 0;
+
+  const streakTargetMl = Math.round(effectiveGoalMl * 0.8);
+  const remainingForStreakL = Math.max(0, (streakTargetMl - currentMl) / 1000).toFixed(1);
+  const subCounterText =
+    progressPercent >= 80
+      ? `${progressPercent}% • ¡Racha asegurada!`
+      : `${progressPercent}% • Faltan ${remainingForStreakL} L para racha`;
 
   const quickPresets = [
     { label: 'Vaso', ml: state.presetVaso, icon: 'local_drink' },
@@ -62,10 +147,29 @@ export function InicioScreen({ store }) {
     { label: 'Termo', ml: state.presetTermo, icon: 'water_full' },
   ];
 
-  const handleQuickAdd = (e, ml) => {
+  const handleQuickAdd = (e, ml, label) => {
+    if (navigator.vibrate) navigator.vibrate(15);
     triggerPixelWaterSplash(e);
-    addWater(ml);
+    addWater(ml, label);
   };
+
+  const handleUndo = () => {
+    if (navigator.vibrate) navigator.vibrate(12);
+    setUndoFlash(true);
+    setTimeout(() => setUndoFlash(false), 600);
+    undoLastWater();
+  };
+
+  const handleAddCustom = (e) => {
+    e.preventDefault();
+    const val = parseInt(customMl, 10);
+    if (Number.isFinite(val) && val > 0) {
+      addWater(val, 'Otro');
+      setShowCustomModal(false);
+    }
+  };
+
+  const logs = Array.isArray(state.todayLogs) ? state.todayLogs : [];
 
   return (
     <>
@@ -80,43 +184,116 @@ export function InicioScreen({ store }) {
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <ThemeToggleButton isDark={store.effectiveIsDarkMode} onToggle={store.toggleTheme} />
-          <StreakBadge days={streakDays} />
+          <StreakBadge days={streakDays} onClick={() => setShowStreakModal(true)} />
         </div>
       </header>
 
-      <main className="flex flex-col items-center gap-gutter-xl">
-        {/* Centro: Tanque cuadrado completo de agua pixelada + Mascota flotando */}
+      <main className="flex flex-col items-center gap-5">
+        {/* Tanque de agua pixelada + línea 80% RACHA + recuadro de frase */}
         <section
           aria-label="Progreso diario de hidratación"
-          className="w-full mc-panel-low p-4 flex flex-col items-center gap-3"
+          className="w-full mc-panel-low p-3.5 flex flex-col gap-3"
         >
-          <div className="relative w-full h-[232px] flex items-center justify-center border-[4px] border-surface-container-highest bg-surface-container-lowest overflow-hidden">
-            <PixelWaterCircle progress={progressRatio} currentMl={currentMl} />
+          <div
+            onMouseMove={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              setPointerX((e.clientX - rect.left) / rect.width);
+            }}
+            onMouseLeave={() => setPointerX(null)}
+            onTouchMove={(e) => {
+              if (!e.touches[0]) return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              setPointerX((e.touches[0].clientX - rect.left) / rect.width);
+            }}
+            onTouchEnd={() => setPointerX(null)}
+            className="relative w-full h-[232px] flex flex-col items-center justify-between py-3 border-[4px] border-surface-container-highest bg-surface-container-lowest overflow-hidden"
+          >
+            <PixelWaterCircle
+              progress={progressRatio}
+              currentMl={currentMl}
+              heatActive={state.heatActiveToday}
+              pointerX={pointerX}
+            />
 
-            <div className="relative z-20 flex flex-col items-center justify-center gap-1.5 text-center px-6">
+            {/* Confeti pixelado al cruzar 80% o 100% */}
+            {confettiKey > 0 && (
               <div
-                className="w-24 h-24 flex items-center justify-center transition-transform duration-500"
-                style={{
-                  transform: shouldFloat
-                    ? `translateY(${Math.round((0.5 - progressRatio) * 14)}px)`
-                    : 'translateY(8px)',
-                }}
+                key={confettiKey}
+                aria-hidden="true"
+                className="absolute inset-0 z-30 pointer-events-none flex justify-around items-start pt-2"
               >
-                <InteractivePet
-                  mood={mood}
-                  petType={state.petType}
-                  primaryHex={state.petPrimaryColor}
-                  secondaryHex={state.petSecondaryColor}
-                  humanOutfit={state.humanOutfit}
-                  humanSkinHex={state.humanSkinColor}
-                  humanGender={state.humanGender}
-                  humanHairHex={state.humanHairColor}
-                  underwater={isInWater}
-                  animate={shouldFloat}
-                />
+                {['★', '💧', '✦', '★', '💧'].map((sym, idx) => (
+                  <span
+                    key={idx}
+                    className="confetti-fall font-pixel text-[13px] text-tertiary"
+                  >
+                    {sym}
+                  </span>
+                ))}
               </div>
+            )}
 
-              <div className="inline-flex items-baseline gap-1 mt-1 px-3 py-1 bg-surface/85 border-2 border-outline-variant/80">
+            {/* Easter egg pececito al 100% */}
+            {progressPercent >= 100 && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (navigator.vibrate) navigator.vibrate(15);
+                  setFishCaught(true);
+                  setTimeout(() => setFishCaught(false), 900);
+                }}
+                aria-label="Tocar pececito"
+                className="absolute bottom-6 left-4 z-20 font-pixel text-[12px] text-primary animate-pulse cursor-pointer"
+              >
+                {fishCaught ? '♥' : '🐟'}
+              </button>
+            )}
+
+            {/* Modo sueño Zzz o Deshacer ! */}
+            {(isSleepTime || undoFlash) && (
+              <span className="absolute top-6 right-16 z-30 font-pixel text-[11px] text-secondary animate-bounce pointer-events-none">
+                {undoFlash ? '!' : 'Z z z'}
+              </span>
+            )}
+
+            {/* Línea horizontal punteada al 80% */}
+            <div
+              aria-hidden="true"
+              className="absolute left-0 right-0 z-10 flex items-center pointer-events-none opacity-65"
+              style={{ top: '20%' }}
+            >
+              <div className="flex-1 border-t border-dashed border-outline-variant/60" />
+              <span className="px-1.5 py-0.5 bg-surface/80 font-pixel text-[8px] text-on-surface-variant">
+                80% RACHA ⭐
+              </span>
+            </div>
+
+            {/* Mascota flotante */}
+            <div
+              className="relative z-20 w-24 h-24 flex items-center justify-center transition-transform duration-500 mt-3"
+              style={{
+                transform: shouldFloat
+                  ? `translateY(${Math.round((0.5 - progressRatio) * 10)}px)`
+                  : 'translateY(6px)',
+              }}
+            >
+              <InteractivePet
+                mood={mood}
+                petType={state.petType}
+                primaryHex={state.petPrimaryColor}
+                secondaryHex={state.petSecondaryColor}
+                humanOutfit={state.humanOutfit}
+                humanSkinHex={state.humanSkinColor}
+                humanGender={state.humanGender}
+                humanHairHex={state.humanHairColor}
+                underwater={isInWater}
+                animate={shouldFloat}
+              />
+            </div>
+
+            {/* Contador 1.0 / 3.0 L + línea dinámica */}
+            <div className="relative z-20 flex flex-col items-center gap-1 px-3">
+              <div className="inline-flex items-baseline gap-1 px-3 py-0.5 bg-surface/85 border-2 border-outline-variant/80">
                 <span className="font-mono text-mono-lg text-on-surface tabular-nums">
                   {(currentMl / 1000).toFixed(1)}
                 </span>
@@ -124,25 +301,40 @@ export function InicioScreen({ store }) {
                   / {(effectiveGoalMl / 1000).toFixed(1)} L
                 </span>
               </div>
+              <span className="px-2 py-0.5 bg-surface/75 font-body text-[11px] font-semibold text-on-surface-variant tabular-nums">
+                {subCounterText}
+              </span>
             </div>
           </div>
 
-          <p className="font-body text-body-md text-on-surface-variant text-center text-pretty">
-            {moodText}
-          </p>
+          {/* Recuadro inferior con frase de la mascota (tocable para rotar frases) */}
+          <button
+            type="button"
+            onClick={(e) => {
+              if (navigator.vibrate) navigator.vibrate(12);
+              triggerHeartBurst(e);
+              setCustomPhraseIdx((prev) => (prev === null ? 0 : prev + 1));
+            }}
+            className="w-full px-3 py-2 bg-surface-container-lowest border-2 border-outline-variant text-center cursor-pointer hover:brightness-110"
+          >
+            <p className="font-body text-body-sm font-medium text-on-surface">
+              {moodText}
+            </p>
+          </button>
         </section>
 
-        {/* Registro rápido + Deshacer */}
-        <section aria-label="Registro rápido de agua" className="w-full flex flex-col gap-gutter-md">
+        {/* Registro rápido (4 columnas: Vaso, Botella, Termo, + OTRO) */}
+        <section aria-label="Registro rápido de agua" className="w-full flex flex-col gap-2.5">
           <div className="flex items-center justify-between">
             <h2 className="font-pixel text-[13px] text-on-surface">Registro rápido</h2>
 
             <button
               type="button"
               disabled={!canUndo}
-              onClick={undoLastWater}
-              className={`mc-btn inline-flex items-center justify-center gap-1 text-on-surface-variant px-2.5 py-1.5 font-pixel text-[10px] ${!canUndo ? 'opacity-40 cursor-not-allowed' : ''
-                }`}
+              onClick={handleUndo}
+              className={`mc-btn inline-flex items-center justify-center gap-1 text-on-surface-variant px-2.5 py-1.5 font-pixel text-[10px] ${
+                !canUndo ? 'opacity-40 cursor-not-allowed' : ''
+              }`}
             >
               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
                 undo
@@ -151,26 +343,41 @@ export function InicioScreen({ store }) {
             </button>
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5 items-stretch">
+          <div className="grid grid-cols-4 gap-2 items-stretch">
             {quickPresets.map((item) => (
               <button
                 key={item.label}
                 type="button"
-                onClick={(e) => handleQuickAdd(e, item.ml)}
-                className="mc-btn h-full flex flex-col items-center justify-center gap-1.5 px-2.5 py-3.5 text-center"
+                onClick={(e) => handleQuickAdd(e, item.ml, item.label)}
+                className="mc-btn h-full flex flex-col items-center justify-center gap-1 px-1.5 py-3 text-center"
               >
                 <span
-                  className="material-symbols-outlined text-[22px] text-primary"
+                  className="material-symbols-outlined text-[20px] text-primary"
                   aria-hidden="true"
                 >
                   {item.icon}
                 </span>
-                <span className="font-pixel text-[14px] text-primary tabular-nums">
+                <span className="font-pixel text-[11px] text-primary tabular-nums">
                   +{item.ml} ml
                 </span>
-                <span className="font-body text-body-sm text-on-surface-variant">{item.label}</span>
+                <span className="font-body text-[11px] text-on-surface-variant">{item.label}</span>
               </button>
             ))}
+
+            <button
+              type="button"
+              onClick={() => setShowCustomModal(true)}
+              className="mc-btn h-full flex flex-col items-center justify-center gap-1 px-1.5 py-3 text-center"
+            >
+              <span
+                className="material-symbols-outlined text-[20px] text-secondary"
+                aria-hidden="true"
+              >
+                add
+              </span>
+              <span className="font-pixel text-[11px] text-secondary">+ OTRO</span>
+              <span className="font-body text-[10px] text-on-surface-variant">Personalizado</span>
+            </button>
           </div>
         </section>
 
@@ -198,36 +405,106 @@ export function InicioScreen({ store }) {
           </div>
         </section>
 
-        {/* Mini lista HOY con borde de 2px estilo bloques */}
-        <section aria-label="Registros de hoy" className="w-full mc-panel p-3.5 flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <span className="font-pixel text-[11px] text-on-surface">HOY</span>
-            <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-              {state.todayHistoryStack.length}{' '}
-              {state.todayHistoryStack.length === 1 ? 'registro' : 'registros'}
+        {/* Bloque HOY • HISTORIAL */}
+        <section aria-label="Historial de hoy" className="w-full flex flex-col gap-2">
+          <div className="flex items-center gap-1.5">
+            <span className="material-symbols-outlined text-primary text-[16px]" aria-hidden="true">
+              water_drop
             </span>
+            <h2 className="font-pixel text-[11px] text-on-surface">HOY • HISTORIAL</h2>
           </div>
-          {state.todayHistoryStack.length === 0 ? (
-            <p className="font-body text-body-sm text-on-surface-variant">
-              Aún no sumaste agua hoy. ¡Toca un botón arriba!
-            </p>
-          ) : (
-            <div className="flex flex-wrap gap-1.5">
-              {state.todayHistoryStack
-                .slice(-6)
+
+          <div className="mc-panel p-3 flex flex-col gap-2">
+            {logs.length === 0 ? (
+              <p className="font-body text-body-sm text-on-surface-variant text-center py-1">
+                Aún no registraste tomas hoy
+              </p>
+            ) : (
+              [...logs]
+                .map((log, originalIdx) => ({ ...log, originalIdx }))
                 .reverse()
-                .map((ml, idx) => (
-                  <span
-                    key={`${idx}-${ml}`}
-                    className="px-2 py-1 bg-surface-container-lowest border-2 border-outline-variant font-mono text-mono-sm text-primary tabular-nums"
+                .slice(0, 8)
+                .map((log) => (
+                  <div
+                    key={`${log.originalIdx}-${log.time}`}
+                    className="flex items-center justify-between gap-2 py-1.5 border-b border-outline-variant/40 last:border-b-0"
                   >
-                    +{ml} ml
-                  </span>
-                ))}
-            </div>
-          )}
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="material-symbols-outlined text-[16px] text-primary shrink-0"
+                        aria-hidden="true"
+                      >
+                        {getVesselIcon(log.label)}
+                      </span>
+                      <span className="font-mono text-mono-sm text-on-surface truncate tabular-nums">
+                        {log.time} • {log.label} +{log.ml} ml
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Eliminar toma"
+                      onClick={() => removeLogAt(log.originalIdx)}
+                      className="text-on-surface-variant hover:text-on-surface px-1.5 font-mono text-[14px]"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))
+            )}
+          </div>
         </section>
       </main>
+
+      {/* Modal + OTRO (Personalizado) */}
+      {showCustomModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-5"
+        >
+          <form
+            onSubmit={handleAddCustom}
+            className="mc-panel w-full max-w-[320px] p-5 flex flex-col gap-4 screen-anim-right"
+          >
+            <h2 className="font-pixel text-[14px] text-on-surface">Cantidad personalizada</h2>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-body text-body-sm text-on-surface-variant">
+                Mililitros (ml)
+              </span>
+              <input
+                type="number"
+                min="10"
+                max="3000"
+                step="10"
+                autoFocus
+                value={customMl}
+                onChange={(e) => setCustomMl(e.target.value)}
+                className="mc-input w-full px-3 py-2.5 font-mono text-mono-lg text-on-surface text-center"
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowCustomModal(false)}
+                className="mc-btn py-2.5 font-pixel text-[10px] text-on-surface-variant"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="mc-btn mc-btn-primary py-2.5 font-pixel text-[10px]"
+              >
+                AGREGAR
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+      <StreakModal
+        open={showStreakModal}
+        onClose={() => setShowStreakModal(false)}
+        store={store}
+      />
     </>
   );
 }

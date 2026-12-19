@@ -251,10 +251,16 @@
 }
 
 @keyframes petDizzyFall {
-  0% { transform: rotate(0deg); }
-  18% { transform: rotate(90deg) translateY(6px); }
-  78% { transform: rotate(90deg) translateY(6px); }
-  100% { transform: rotate(0deg); }
+  0% { transform: rotate(0deg) translateY(0); }
+  14% { transform: rotate(90deg) translateY(8px); }
+  78% { transform: rotate(90deg) translateY(8px); }
+  100% { transform: rotate(0deg) translateY(0); }
+}
+
+@keyframes confettiFall {
+  0% { opacity: 1; transform: translateY(-8px) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(155px) scale(0.85); }
 }
 
 @keyframes petParticleFloat {
@@ -270,8 +276,9 @@
 .pet-anim-blackhole { animation: petVortexSpin 750ms linear; }
 .pet-anim-star { animation: petStarSpin 700ms linear; }
 .pet-anim-moon { animation: petMoonSway 850ms ease-in-out; }
-.pet-anim-dizzy { animation: petDizzyFall 1150ms ease-in-out; }
+.pet-anim-dizzy { animation: petDizzyFall 2400ms cubic-bezier(0.22, 1, 0.36, 1); }
 .pet-particle-float { animation: petParticleFloat 700ms steps(8, end) forwards; }
+.confetti-fall { animation: confettiFall 1450ms ease-in forwards; }
 
 /* Modo claro suave cuando html no tiene .dark */
 html:not(.dark) body {
@@ -312,9 +319,16 @@ html:not(.dark) .border-surface-container-highest {
   border-color: #94a3b8 !important;
 }
 
-html:not(.dark) .bg-surface\/85 {
-  background-color: rgba(255, 255, 255, 0.88) !important;
+html:not(.dark) .bg-surface\/85,
+html:not(.dark) .bg-surface\/80,
+html:not(.dark) .bg-surface\/75 {
+  background-color: rgba(255, 255, 255, 0.92) !important;
   border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+
+html:not(.dark) .bg-surface-container {
+  background-color: #ffffff !important;
 }
 
 html:not(.dark) .mc-panel,

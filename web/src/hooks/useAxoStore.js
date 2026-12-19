@@ -42,7 +42,11 @@ function createSeededState(email = '') {
     heatDate: todayKey,
     heatActiveToday: false,
     todayHistoryStack: [],
+    todayLogs: [], // [{ ml, label, time }]
     dailyIntakeByDate: {},
+    streakLives: 2,
+    savedDates: [],
+    bestStreak: 0,
     remindersEnabled: true,
     wakeTime: '07:30',
     sleepTime: '23:00',
@@ -102,7 +106,7 @@ export function useAxoStore() {
   const [accountUid, setAccountUid] = useState('');
   const [cloudSyncedUid, setCloudSyncedUid] = useState('');
   const [cloudLoading, setCloudLoading] = useState(() => Boolean(localStorage.getItem(SESSION_KEY)));
-  const [state, setState] = useState(() => loadStateForEmail(accountEmail));
+  const [state, setState] = useState(() => createSeededState(accountEmail));
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
@@ -113,30 +117,30 @@ export function useAxoStore() {
         setAccountUid(fbUser.uid);
         setCloudLoading(true);
 
-        const localLoaded = loadStateForEmail(clean);
+        try {
+          localStorage.removeItem(`${STATE_PREFIX}${clean}`);
+        } catch {}
 
         try {
           const snap = await getDoc(doc(db, 'axo_users', fbUser.uid));
           if (snap.exists() && snap.data()) {
             const cloudData = snap.data();
-            const hasCloudProfile =
-              cloudData.hasCompletedOnboarding === true ||
-              cloudData.weightKg != null ||
-              cloudData.dailyIntakeByDate != null;
             // La nube es la fuente de verdad (sin mezclar cachés locales viejos)
             const merged = {
               ...createSeededState(clean),
               ...cloudData,
-              hasCompletedOnboarding: hasCloudProfile ? true : Boolean(cloudData.hasCompletedOnboarding),
+              hasCompletedOnboarding: Boolean(cloudData.hasCompletedOnboarding),
             };
             setState(merged);
-            localStorage.setItem(`${STATE_PREFIX}${clean}`, JSON.stringify(merged));
+            localStorage.setItem(`${STATE_PREFIX}${fbUser.uid}`, JSON.stringify(merged));
           } else {
-            setState(localLoaded);
+            const fresh = createSeededState(clean);
+            setState(fresh);
+            localStorage.setItem(`${STATE_PREFIX}${fbUser.uid}`, JSON.stringify(fresh));
           }
         } catch (e) {
           console.warn('No se pudo leer estado desde Firestore:', e);
-          setState(localLoaded);
+          setState(createSeededState(clean));
         } finally {
           setCloudSyncedUid(fbUser.uid);
           setCloudLoading(false);
@@ -153,7 +157,7 @@ export function useAxoStore() {
     // No sobrescribir Firestore hasta terminar de leer la nube para este usuario
     if (!accountUid || cloudSyncedUid !== accountUid) return;
     try {
-      localStorage.setItem(`${STATE_PREFIX}${accountEmail}`, JSON.stringify(state));
+      localStorage.setItem(`${STATE_PREFIX}${accountUid}`, JSON.stringify(state));
     } catch (e) {
       console.warn('Error guardando en localStorage:', e);
     }
@@ -245,6 +249,8 @@ export function useAxoStore() {
     localStorage.removeItem(SESSION_KEY);
     setAccountEmail('');
     setAccountUid('');
+    setCloudSyncedUid('');
+    setState(createSeededState(''));
   }, []);
 
   const todayKey = formatDateKey(new Date());
@@ -271,14 +277,17 @@ export function useAxoStore() {
   const streakDays = useMemo(() => {
     const now = new Date();
     const cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const savedSet = new Set(Array.isArray(state.savedDates) ? state.savedDates : []);
     let count = 0;
-    if ((state.dailyIntakeByDate[formatDateKey(cursor)] || 0) >= Math.round(effectiveGoalMl * 0.8)) {
+    const todayIso = formatDateKey(cursor);
+    if ((state.dailyIntakeByDate[todayIso] || 0) >= Math.round(effectiveGoalMl * 0.8)) {
       count++;
     }
     cursor.setDate(cursor.getDate() - 1);
     while (true) {
-      const val = state.dailyIntakeByDate[formatDateKey(cursor)] || 0;
-      if (val >= Math.round(baseGoalMl * 0.8)) {
+      const k = formatDateKey(cursor);
+      const val = state.dailyIntakeByDate[k] || 0;
+      if (val >= Math.round(baseGoalMl * 0.8) || savedSet.has(k)) {
         count++;
         cursor.setDate(cursor.getDate() - 1);
       } else {
@@ -286,7 +295,34 @@ export function useAxoStore() {
       }
     }
     return count;
-  }, [state.dailyIntakeByDate, baseGoalMl, effectiveGoalMl]);
+  }, [state.dailyIntakeByDate, state.savedDates, baseGoalMl, effectiveGoalMl]);
+
+  const bestStreakDays = useMemo(() => {
+    const keys = Object.keys(state.dailyIntakeByDate || {}).sort();
+    if (keys.length === 0) return 0;
+    let best = 0;
+    let current = 0;
+    let prevDate = null;
+    for (const k of keys) {
+      const ml = state.dailyIntakeByDate[k] || 0;
+      const target = k === todayKey ? Math.round(effectiveGoalMl * 0.8) : Math.round(baseGoalMl * 0.8);
+      if (ml >= target) {
+        const dt = new Date(`${k}T00:00:00`);
+        if (prevDate) {
+          const diffDays = Math.round((dt - prevDate) / 86400000);
+          current = diffDays === 1 ? current + 1 : 1;
+        } else {
+          current = 1;
+        }
+        prevDate = dt;
+        if (current > best) best = current;
+      } else {
+        current = 0;
+        prevDate = null;
+      }
+    }
+    return Math.max(best, streakDays, Number(state.bestStreak) || 0);
+  }, [state.dailyIntakeByDate, state.bestStreak, baseGoalMl, effectiveGoalMl, todayKey, streakDays]);
 
   const nextReminderTime = useMemo(() => {
     if (!state.remindersEnabled) return '--:--';
@@ -326,12 +362,15 @@ export function useAxoStore() {
     return formatMin(slot);
   }, [state.remindersEnabled, state.wakeTime, state.sleepTime, state.reminderFrequency]);
 
-  const addWater = useCallback((ml) => {
+  const addWater = useCallback((ml, label = 'Otro') => {
     const amount = Number(ml) || 0;
     if (amount <= 0) return;
-    const tk = formatDateKey(new Date());
+    const now = new Date();
+    const tk = formatDateKey(now);
+    const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     setState((prev) => {
       const prevIntake = prev.dailyIntakeByDate[tk] || 0;
+      const prevLogs = Array.isArray(prev.todayLogs) ? prev.todayLogs : [];
       return {
         ...prev,
         heatDate: tk,
@@ -340,6 +379,7 @@ export function useAxoStore() {
           [tk]: prevIntake + amount,
         },
         todayHistoryStack: [...prev.todayHistoryStack, amount],
+        todayLogs: [...prevLogs, { ml: amount, label, time }],
       };
     });
   }, []);
@@ -350,6 +390,8 @@ export function useAxoStore() {
       if (prev.todayHistoryStack.length === 0) return prev;
       const nextStack = [...prev.todayHistoryStack];
       const last = nextStack.pop();
+      const nextLogs = Array.isArray(prev.todayLogs) ? [...prev.todayLogs] : [];
+      if (nextLogs.length > 0) nextLogs.pop();
       const prevIntake = prev.dailyIntakeByDate[tk] || 0;
       return {
         ...prev,
@@ -358,8 +400,43 @@ export function useAxoStore() {
           [tk]: Math.max(0, prevIntake - last),
         },
         todayHistoryStack: nextStack,
+        todayLogs: nextLogs,
       };
     });
+  }, []);
+
+  const removeLogAt = useCallback((index) => {
+    const tk = formatDateKey(new Date());
+    setState((prev) => {
+      const logs = Array.isArray(prev.todayLogs) ? [...prev.todayLogs] : [];
+      if (index < 0 || index >= logs.length) return prev;
+      const removed = logs[index];
+      logs.splice(index, 1);
+      const nextStack = [...(prev.todayHistoryStack || [])];
+      const stackIdx = nextStack.lastIndexOf(removed.ml);
+      if (stackIdx !== -1) nextStack.splice(stackIdx, 1);
+      const prevIntake = prev.dailyIntakeByDate[tk] || 0;
+      return {
+        ...prev,
+        dailyIntakeByDate: {
+          ...prev.dailyIntakeByDate,
+          [tk]: Math.max(0, prevIntake - (Number(removed.ml) || 0)),
+        },
+        todayHistoryStack: nextStack,
+        todayLogs: logs,
+      };
+    });
+  }, []);
+
+  const setDayIntake = useCallback((dateKey, ml) => {
+    const safeMl = Math.max(0, Number(ml) || 0);
+    setState((prev) => ({
+      ...prev,
+      dailyIntakeByDate: {
+        ...prev.dailyIntakeByDate,
+        [dateKey]: safeMl,
+      },
+    }));
   }, []);
 
   const toggleHeat = useCallback(() => {
@@ -460,9 +537,14 @@ export function useAxoStore() {
     progressRatio,
     progressPercent,
     streakDays,
+    bestStreakDays,
+    streakLives: Math.min(3, Math.max(0, Number(state.streakLives ?? 2))),
+    savedDates: Array.isArray(state.savedDates) ? state.savedDates : [],
     nextReminderTime,
     addWater,
     undoLastWater,
+    removeLogAt,
+    setDayIntake,
     toggleHeat,
     toggleTheme,
     completeOnboarding,

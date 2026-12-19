@@ -20,12 +20,13 @@ const FULL_MONTHS = [
 const DAY_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
 export function HistorialScreen({ store }) {
-  const { state, baseGoalMl, effectiveGoalMl, streakDays } = store;
+  const { state, baseGoalMl, effectiveGoalMl, streakDays, bestStreakDays, setDayIntake } = store;
 
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const [barsReady, setBarsReady] = useState(false);
   const [revealedDay, setRevealedDay] = useState(0);
+  const [editingDay, setEditingDay] = useState(null); // { dateKey, label, ml }
 
   useEffect(() => {
     const raf = requestAnimationFrame(() => setBarsReady(true));
@@ -112,19 +113,26 @@ export function HistorialScreen({ store }) {
       </header>
 
       <main className="flex flex-col gap-gutter-xl">
-        {/* Métricas resumen */}
-        <section aria-label="Resumen semanal" className="grid grid-cols-2 gap-gutter-md items-stretch">
-          <article className="h-full mc-panel p-3.5 flex flex-col justify-between gap-2">
-            <span className="font-body text-body-sm text-on-surface-variant">Promedio diario</span>
-            <span className="font-pixel text-[14px] text-primary tabular-nums">
+        {/* Métricas resumen (3 tarjetas incluyendo Mejor racha) */}
+        <section aria-label="Resumen semanal" className="grid grid-cols-3 gap-2 items-stretch">
+          <article className="h-full mc-panel p-3 flex flex-col justify-between gap-1.5">
+            <span className="font-body text-[11px] text-on-surface-variant">Promedio</span>
+            <span className="font-pixel text-[12px] text-primary tabular-nums">
               {avgDailyMl.toLocaleString('en-US')} ml
             </span>
           </article>
 
-          <article className="h-full mc-panel p-3.5 flex flex-col justify-between gap-2">
-            <span className="font-body text-body-sm text-on-surface-variant">Metas cumplidas</span>
-            <span className="font-pixel text-[14px] text-secondary tabular-nums">
+          <article className="h-full mc-panel p-3 flex flex-col justify-between gap-1.5">
+            <span className="font-body text-[11px] text-on-surface-variant">Metas</span>
+            <span className="font-pixel text-[12px] text-secondary tabular-nums">
               {metWeekDays} / 7 días
+            </span>
+          </article>
+
+          <article className="h-full mc-panel p-3 flex flex-col justify-between gap-1.5">
+            <span className="font-body text-[11px] text-on-surface-variant">Mejor racha</span>
+            <span className="font-pixel text-[12px] text-tertiary tabular-nums">
+              {bestStreakDays} {bestStreakDays === 1 ? 'día' : 'días'}
             </span>
           </article>
         </section>
@@ -231,11 +239,15 @@ export function HistorialScreen({ store }) {
               const dKey = formatDateKey(dt);
               const isBeforeFirst = dKey < firstRecordedKey;
               const isRevealed = dayNum <= revealedDay;
+              const isSaved = (store.savedDates || []).includes(dKey);
               let cellClass =
                 'bg-surface-container-high text-on-surface-variant border-2 border-outline-variant';
               if (isFuture || !isRevealed || isBeforeFirst) {
                 cellClass =
                   'bg-surface-container-lowest text-outline border-2 border-surface-container-high';
+              } else if (isSaved) {
+                cellClass =
+                  'bg-[#643F00] text-[#FFDDB5] border-2 border-[#FFB957]';
               } else if (isToday && ratio < 0.8) {
                 cellClass =
                   'bg-secondary-container text-on-secondary-container border-2 border-secondary';
@@ -248,13 +260,25 @@ export function HistorialScreen({ store }) {
               }
 
               return (
-                <div
+                <button
                   key={dayNum}
+                  type="button"
+                  disabled={isFuture}
+                  onClick={() => {
+                    if (isFuture) return;
+                    setEditingDay({
+                      dateKey: dKey,
+                      label: `${dayNum} de ${FULL_MONTHS[today.getMonth()]}`,
+                      ml,
+                    });
+                  }}
                   title={`${dayNum}: ${ml} ml`}
-                  className={`h-8 flex items-center justify-center font-mono text-mono-sm tabular-nums ${cellClass}`}
+                  className={`h-8 flex items-center justify-center font-mono text-mono-sm tabular-nums ${
+                    isFuture ? 'cursor-default' : 'cursor-pointer hover:brightness-110'
+                  } ${cellClass}`}
                 >
                   {dayNum}
-                </div>
+                </button>
               );
             })}
           </div>
@@ -276,6 +300,71 @@ export function HistorialScreen({ store }) {
           </div>
         </section>
       </main>
+
+      {editingDay && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-5"
+        >
+          <div className="mc-panel w-full max-w-[330px] p-5 flex flex-col gap-4 screen-anim-right">
+            <div className="flex flex-col gap-1">
+              <h2 className="font-pixel text-[14px] text-on-surface">
+                {editingDay.label}
+              </h2>
+              <p className="font-mono text-mono-md text-primary tabular-nums">
+                {(editingDay.ml / 1000).toFixed(1)} / {(baseGoalMl / 1000).toFixed(1)} L
+              </p>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setEditingDay((d) => ({ ...d, ml: Math.max(0, d.ml - 250) }))
+                }
+                className="mc-btn py-2 font-pixel text-[10px] text-secondary"
+              >
+                -250 ml
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditingDay((d) => ({ ...d, ml: d.ml + 250 }))}
+                className="mc-btn py-2 font-pixel text-[10px] text-primary"
+              >
+                +250 ml
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditingDay((d) => ({ ...d, ml: d.ml + 500 }))}
+                className="mc-btn py-2 font-pixel text-[10px] text-primary"
+              >
+                +500 ml
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setEditingDay(null)}
+                className="mc-btn py-2.5 font-pixel text-[10px] text-on-surface-variant"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDayIntake(editingDay.dateKey, editingDay.ml);
+                  setEditingDay(null);
+                }}
+                className="mc-btn mc-btn-primary py-2.5 font-pixel text-[10px]"
+              >
+                GUARDAR
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

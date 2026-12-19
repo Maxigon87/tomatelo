@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { BottomNav } from './components/CommonUI';
 import { PixelWaterBubbles } from './components/PixelWaterBubbles';
+import { triggerSingleTapBubble } from './utils/pixelWaterSplash';
 import { useAxoStore } from './hooks/useAxoStore';
 import { AuthScreen } from './screens/AuthScreen';
 import { OnboardingScreen } from './screens/OnboardingScreen';
@@ -60,7 +61,13 @@ export default function App() {
   const viewKey = `${activeTab}-${settingsPage}`;
 
   return (
-    <div className="relative min-h-screen w-full max-w-[390px] mx-auto flex flex-col px-page-margin pt-6 pb-28 gap-gutter-xl overflow-x-hidden">
+    <div
+      onClick={(e) => {
+        if (e.target.closest('button, a, input, select, textarea, [role="dialog"]')) return;
+        triggerSingleTapBubble(e.clientX, e.clientY);
+      }}
+      className="relative min-h-screen w-full max-w-[390px] mx-auto flex flex-col px-page-margin pt-6 pb-28 gap-gutter-xl overflow-x-hidden"
+    >
       <PixelWaterBubbles />
       <div
         key={viewKey}

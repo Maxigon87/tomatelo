@@ -65,7 +65,7 @@ class _InteractivePetState extends State<InteractivePet>
     if (_tapTimes.length >= 3) {
       _tapTimes.clear();
       setState(() => _isDizzy = true);
-      _ctrl.duration = const Duration(milliseconds: 1150);
+      _ctrl.duration = const Duration(milliseconds: 2400);
       _ctrl.forward(from: 0).then((_) {
         if (mounted) setState(() => _isDizzy = false);
       });
@@ -105,12 +105,16 @@ class _InteractivePetState extends State<InteractivePet>
 
           if (_ctrl.isAnimating || t > 0 && t < 1) {
             if (_isDizzy) {
-              if (t < 0.2) {
-                angle = (t / 0.2) * (math.pi / 2);
-              } else if (t < 0.8) {
+              if (t < 0.14) {
+                angle = Curves.easeOut.transform(t / 0.14) * (math.pi / 2);
+                dy = Curves.easeOut.transform(t / 0.14) * 8;
+              } else if (t < 0.78) {
                 angle = math.pi / 2;
+                dy = 8;
               } else {
-                angle = ((1 - t) / 0.2) * (math.pi / 2);
+                final up = Curves.easeInOut.transform((t - 0.78) / 0.22);
+                angle = (1.0 - up) * (math.pi / 2);
+                dy = (1.0 - up) * 8;
               }
             } else {
               switch (widget.petType) {

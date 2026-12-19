@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:tomatelo/services/axo_store.dart';
 import 'package:tomatelo/theme/axo_theme.dart';
 import 'package:tomatelo/widgets/axo_common_widgets.dart';
@@ -41,6 +42,76 @@ class AxoInicioScreen extends StatelessWidget {
     return '$wd, ${dt.day} de $mo';
   }
 
+  IconData _vesselIcon(String label) {
+    return switch (label) {
+      'Vaso' => Icons.local_drink_outlined,
+      'Botella' => Icons.water_drop_outlined,
+      'Termo' => Icons.sports_bar_outlined,
+      _ => Icons.water_drop_outlined,
+    };
+  }
+
+  Future<void> _showCustomAmountDialog(BuildContext context) async {
+    final ctrl = TextEditingController(text: '350');
+    final result = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AxoColors.surfaceContainer,
+        title: Text(
+          'Cantidad personalizada',
+          style: AxoColors.pixel(size: 14),
+        ),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          textAlign: TextAlign.center,
+          style: AxoColors.mono(size: 24, weight: FontWeight.w700),
+          decoration: const InputDecoration(
+            hintText: 'ml',
+            filled: true,
+            fillColor: AxoColors.surfaceContainerLowest,
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.zero,
+              borderSide: BorderSide(color: AxoColors.outlineVariant, width: 2),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.zero,
+              borderSide: BorderSide(color: AxoColors.primary, width: 2),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(
+              'Cancelar',
+              style: AxoColors.jakarta(
+                size: 13,
+                color: AxoColors.onSurfaceVariant,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              final val = int.tryParse(ctrl.text);
+              Navigator.of(ctx).pop(val);
+            },
+            child: Text(
+              'AGREGAR',
+              style: AxoColors.pixel(size: 11, color: AxoColors.primary),
+            ),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (result != null && result > 0) {
+      await store.addWater(result, label: 'Otro');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final pct = store.progressPercent;
@@ -65,6 +136,14 @@ class AxoInicioScreen extends StatelessWidget {
     final goalLiters = (store.effectiveGoalMl / 1000).toStringAsFixed(1);
     final canUndo = store.todayHistoryStack.isNotEmpty;
 
+    final streakTargetMl = (store.effectiveGoalMl * 0.8).round();
+    final remainingL =
+        ((streakTargetMl - store.currentMl).clamp(0, 99999) / 1000)
+            .toStringAsFixed(1);
+    final subCounterText = pct >= 80
+        ? '$pct% • ¡Racha asegurada!'
+        : '$pct% • Faltan $remainingL L para racha';
+
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 118),
       child: Center(
@@ -73,7 +152,7 @@ class AxoInicioScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Header: Saludo, fecha y racha
+              // Header: Saludo, fecha, botón tema y racha
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -109,17 +188,70 @@ class AxoInicioScreen extends StatelessWidget {
                         onToggle: store.toggleTheme,
                       ),
                       const SizedBox(width: 8),
-                      AxoStreakBadge(days: store.streakDays),
+                      AxoStreakBadge(
+                        days: store.streakDays,
+                        onTap: () => showDialog<void>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            backgroundColor: AxoColors.surfaceContainer,
+                            title: Text(
+                              'Racha: ${store.streakDays} días',
+                              style: AxoColors.pixel(size: 14),
+                            ),
+                            content: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Escudos de agua: ${store.streakLives} / 3 🛡️',
+                                  style: AxoColors.mono(
+                                    size: 13,
+                                    color: AxoColors.primary,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Mejor racha: ${store.bestStreakDays} días',
+                                  style: AxoColors.jakarta(
+                                    size: 12,
+                                    color: AxoColors.tertiary,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Si un día no llegas al 80%, se usa 1 escudo automáticamente para salvar tu racha.',
+                                  style: AxoColors.jakarta(
+                                    size: 12,
+                                    color: AxoColors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.of(ctx).pop(),
+                                child: Text(
+                                  'ENTENDIDO',
+                                  style: AxoColors.pixel(
+                                    size: 11,
+                                    color: AxoColors.primary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ],
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 20),
 
-              // Centro: Contador circular pixelado + Mascota Pixel Art activa
+              // Tanque cuadrado completo + línea 80% RACHA + recuadro inferior
               McPanel(
                 fillColor: AxoColors.surfaceContainerLow,
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(14),
                 child: Column(
                   children: [
                     SizedBox(
@@ -142,17 +274,56 @@ class AxoInicioScreen extends StatelessWidget {
                                 color: store.effectiveIsDarkMode
                                     ? AxoColors.surfaceContainerHighest
                                     : const Color(0xFF94A3B8),
-                                width: 6,
+                                width: 4,
                               ),
                             ),
                             child: Stack(
                               fit: StackFit.expand,
                               children: [
                                 Padding(
-                                  padding: const EdgeInsets.all(4),
+                                  padding: const EdgeInsets.all(2),
                                   child: PixelWaterCircle(
                                     progress: animatedProgress,
                                     currentMl: store.currentMl,
+                                  ),
+                                ),
+                                // Línea punteada al 80%
+                                Positioned(
+                                  top: 44,
+                                  left: 0,
+                                  right: 0,
+                                  child: Opacity(
+                                    opacity: 0.65,
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Container(
+                                            height: 1,
+                                            color: AxoColors.outlineVariant
+                                                .withValues(alpha: 0.5),
+                                          ),
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 2,
+                                          ),
+                                          color: (store.effectiveIsDarkMode
+                                                  ? AxoColors.surface
+                                                  : Colors.white)
+                                              .withValues(alpha: 0.85),
+                                          child: Text(
+                                            '80% RACHA ⭐',
+                                            style: AxoColors.pixel(
+                                              size: 8,
+                                              color: store.effectiveIsDarkMode
+                                                  ? AxoColors.onSurface
+                                                  : const Color(0xFF0F172A),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                                 if (child != null) child,
@@ -160,10 +331,12 @@ class AxoInicioScreen extends StatelessWidget {
                             ),
                           );
                         },
-                        child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
                           child: Column(
-                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
+                              const SizedBox(height: 10),
                               Builder(
                                 builder: (context) {
                                   final isFloatingPet = const [
@@ -172,13 +345,14 @@ class AxoInicioScreen extends StatelessWidget {
                                     'star',
                                   ].contains(store.petType);
                                   final isInWater = store.progressRatio >= 0.45;
-                                  final shouldFloat = isFloatingPet || isInWater;
+                                  final shouldFloat =
+                                      isFloatingPet || isInWater;
                                   return Transform.translate(
                                     offset: Offset(
                                       0,
                                       shouldFloat
-                                          ? (0.5 - store.progressRatio) * 14
-                                          : 8,
+                                          ? (0.5 - store.progressRatio) * 10
+                                          : 6,
                                     ),
                                     child: InteractivePet(
                                       mood: mood,
@@ -191,73 +365,111 @@ class AxoInicioScreen extends StatelessWidget {
                                       humanHairHex: store.humanHairColor,
                                       underwater: isInWater,
                                       animate: shouldFloat,
-                                      size: 92,
+                                      size: 86,
                                     ),
                                   );
                                 },
                               ),
-                              const SizedBox(height: 2),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: (store.effectiveIsDarkMode
-                                          ? AxoColors.surface
-                                          : Colors.white)
-                                      .withValues(alpha: 0.85),
-                                  border: Border.all(
-                                    color: AxoColors.outlineVariant,
-                                    width: 2,
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                                  textBaseline: TextBaseline.alphabetic,
-                                  children: [
-                                    Text(
-                                      currentLiters,
-                                      style: AxoColors.mono(
-                                        size: 28,
-                                        weight: FontWeight.w700,
-                                        letterSpacing: -0.5,
+                              Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: (store.effectiveIsDarkMode
+                                              ? AxoColors.surface
+                                              : Colors.white)
+                                          .withValues(alpha: 0.85),
+                                      border: Border.all(
+                                        color: AxoColors.outlineVariant,
+                                        width: 2,
                                       ),
                                     ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      '/ $goalLiters L',
-                                      style: AxoColors.mono(
-                                        size: 12,
-                                        weight: FontWeight.w500,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.baseline,
+                                      textBaseline: TextBaseline.alphabetic,
+                                      children: [
+                                        Text(
+                                          currentLiters,
+                                          style: AxoColors.mono(
+                                            size: 26,
+                                            weight: FontWeight.w700,
+                                            letterSpacing: -0.5,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          '/ $goalLiters L',
+                                          style: AxoColors.mono(
+                                            size: 12,
+                                            weight: FontWeight.w500,
+                                            color: AxoColors.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    color: (store.effectiveIsDarkMode
+                                            ? AxoColors.surface
+                                            : Colors.white)
+                                        .withValues(alpha: 0.75),
+                                    child: Text(
+                                      subCounterText,
+                                      style: AxoColors.jakarta(
+                                        size: 11,
+                                        weight: FontWeight.w600,
                                         color: AxoColors.onSurfaceVariant,
                                       ),
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 14),
-                    Text(
-                      moodText,
-                      textAlign: TextAlign.center,
-                      style: AxoColors.jakarta(
-                        size: 13,
-                        weight: FontWeight.w500,
-                        color: AxoColors.onSurfaceVariant,
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AxoColors.surfaceContainerLowest,
+                        border: Border.all(
+                          color: AxoColors.outlineVariant,
+                          width: 2,
+                        ),
+                      ),
+                      child: Text(
+                        moodText,
+                        textAlign: TextAlign.center,
+                        style: AxoColors.jakarta(
+                          size: 12,
+                          weight: FontWeight.w500,
+                          color: AxoColors.onSurface,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 20),
 
-              // Registro rápido + Deshacer
+              // Registro rápido (4 columnas) + Deshacer
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -269,7 +481,12 @@ class AxoInicioScreen extends StatelessWidget {
                     ),
                   ),
                   McButton(
-                    onTap: canUndo ? store.undoLastWater : null,
+                    onTap: canUndo
+                        ? () {
+                            HapticFeedback.lightImpact();
+                            store.undoLastWater();
+                          }
+                        : null,
                     baseColor: AxoColors.surfaceContainer,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
@@ -296,39 +513,79 @@ class AxoInicioScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
 
               Row(
                 children: [
                   Expanded(
                     child: _QuickAddMcSlot(
                       icon: Icons.local_drink_outlined,
-                      ml: store.presetVaso,
+                      mlText: '+${store.presetVaso} ml',
                       label: 'Vaso',
-                      onAdd: () => store.addWater(store.presetVaso),
+                      onAdd: () =>
+                          store.addWater(store.presetVaso, label: 'Vaso'),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: _QuickAddMcSlot(
                       icon: Icons.water_drop_outlined,
-                      ml: store.presetBotella,
+                      mlText: '+${store.presetBotella} ml',
                       label: 'Botella',
-                      onAdd: () => store.addWater(store.presetBotella),
+                      onAdd: () =>
+                          store.addWater(store.presetBotella, label: 'Botella'),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: _QuickAddMcSlot(
                       icon: Icons.sports_bar_outlined,
-                      ml: store.presetTermo,
+                      mlText: '+${store.presetTermo} ml',
                       label: 'Termo',
-                      onAdd: () => store.addWater(store.presetTermo),
+                      onAdd: () =>
+                          store.addWater(store.presetTermo, label: 'Termo'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: McButton(
+                      baseColor: AxoColors.surfaceContainer,
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 12,
+                        horizontal: 4,
+                      ),
+                      onTap: () => _showCustomAmountDialog(context),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.add_rounded,
+                            size: 20,
+                            color: AxoColors.secondary,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '+ OTRO',
+                            style: AxoColors.pixel(
+                              size: 11,
+                              color: AxoColors.secondary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Otro',
+                            style: AxoColors.jakarta(
+                              size: 10,
+                              color: AxoColors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 18),
 
               // Toggle Día caluroso / Entrené
               McPanel(
@@ -387,66 +644,94 @@ class AxoInicioScreen extends StatelessWidget {
               ),
               const SizedBox(height: 18),
 
-              // Mini lista HOY con borde de 2px estilo bloques
+              // Bloque HOY • HISTORIAL
+              Row(
+                children: [
+                  const Icon(
+                    Icons.water_drop_rounded,
+                    size: 16,
+                    color: AxoColors.primary,
+                  ),
+                  const SizedBox(width: 6),
+                  Text('HOY • HISTORIAL', style: AxoColors.pixel(size: 11)),
+                ],
+              ),
+              const SizedBox(height: 8),
               McPanel(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('HOY', style: AxoColors.pixel(size: 11)),
-                        Text(
-                          '${store.todayHistoryStack.length} ${store.todayHistoryStack.length == 1 ? 'registro' : 'registros'}',
-                          style: AxoColors.mono(
-                            size: 12,
-                            color: AxoColors.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    if (store.todayHistoryStack.isEmpty)
-                      Text(
-                        'Aún no sumaste agua hoy. ¡Toca un botón arriba!',
+                padding: const EdgeInsets.all(12),
+                child: store.todayLogs.isEmpty
+                    ? Text(
+                        'Aún no registraste tomas hoy',
+                        textAlign: TextAlign.center,
                         style: AxoColors.jakarta(
                           size: 12,
                           color: AxoColors.onSurfaceVariant,
                         ),
                       )
-                    else
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: store.todayHistoryStack.reversed
-                            .take(6)
-                            .map(
-                              (ml) => Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AxoColors.surfaceContainerLowest,
-                                  border: Border.all(
-                                    color: AxoColors.outlineVariant,
-                                    width: 2,
-                                  ),
-                                ),
-                                child: Text(
-                                  '+$ml ml',
-                                  style: AxoColors.mono(
-                                    size: 12,
+                    : Column(
+                        children: List.generate(
+                          store.todayLogs.length.clamp(0, 8),
+                          (revIdx) {
+                            final originalIdx =
+                                store.todayLogs.length - 1 - revIdx;
+                            final log = store.todayLogs[originalIdx];
+                            final ml = (log['ml'] as num?)?.toInt() ?? 0;
+                            final label =
+                                (log['label'] as String?) ?? 'Agua';
+                            final time = (log['time'] as String?) ?? '';
+                            return Container(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              decoration: BoxDecoration(
+                                border: revIdx <
+                                        store.todayLogs.length.clamp(0, 8) - 1
+                                    ? Border(
+                                        bottom: BorderSide(
+                                          color: AxoColors.outlineVariant
+                                              .withValues(alpha: 0.4),
+                                        ),
+                                      )
+                                    : null,
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    _vesselIcon(label),
+                                    size: 16,
                                     color: AxoColors.primary,
                                   ),
-                                ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      '$time • $label +$ml ml',
+                                      style: AxoColors.mono(
+                                        size: 12,
+                                        color: AxoColors.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                  InkWell(
+                                    onTap: () =>
+                                        store.removeLogAt(originalIdx),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      child: Text(
+                                        '×',
+                                        style: AxoColors.mono(
+                                          size: 15,
+                                          color: AxoColors.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            )
-                            .toList(),
+                            );
+                          },
+                        ),
                       ),
-                  ],
-                ),
               ),
             ],
           ),
@@ -458,13 +743,13 @@ class AxoInicioScreen extends StatelessWidget {
 
 class _QuickAddMcSlot extends StatelessWidget {
   final IconData icon;
-  final int ml;
+  final String mlText;
   final String label;
   final VoidCallback onAdd;
 
   const _QuickAddMcSlot({
     required this.icon,
-    required this.ml,
+    required this.mlText,
     required this.label,
     required this.onAdd,
   });
@@ -475,28 +760,29 @@ class _QuickAddMcSlot extends StatelessWidget {
       builder: (btnCtx) {
         return McButton(
           baseColor: AxoColors.surfaceContainer,
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
           onTap: () {
+            HapticFeedback.lightImpact();
             PixelWaterSplash.trigger(btnCtx);
             onAdd();
           },
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 22, color: AxoColors.primary),
-              const SizedBox(height: 6),
+              Icon(icon, size: 20, color: AxoColors.primary),
+              const SizedBox(height: 4),
               Text(
-                '+$ml ml',
+                mlText,
                 style: AxoColors.pixel(
-                  size: 14,
+                  size: 11,
                   color: AxoColors.primary,
                 ),
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: 2),
               Text(
                 label,
                 style: AxoColors.jakarta(
-                  size: 12,
+                  size: 10,
                   weight: FontWeight.w500,
                   color: AxoColors.onSurfaceVariant,
                 ),

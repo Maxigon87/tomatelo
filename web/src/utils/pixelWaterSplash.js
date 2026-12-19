@@ -64,3 +64,93 @@ export function triggerPixelWaterSplash(event) {
   requestAnimationFrame(frame);
 }
 
+export function triggerSingleTapBubble(x, y) {
+  if (typeof document === 'undefined') return;
+  const bubble = document.createElement('div');
+  bubble.style.position = 'fixed';
+  bubble.style.left = `${x - 6}px`;
+  bubble.style.top = `${y - 6}px`;
+  bubble.style.width = '12px';
+  bubble.style.height = '12px';
+  bubble.style.backgroundColor = 'rgba(34, 211, 238, 0.45)';
+  bubble.style.border = '2px solid rgba(138, 235, 255, 0.85)';
+  bubble.style.boxShadow = 'inset 2px 2px 0 rgba(255,255,255,0.6)';
+  bubble.style.pointerEvents = 'none';
+  bubble.style.zIndex = '9999';
+  document.body.appendChild(bubble);
+
+  const start = performance.now();
+  const duration = 750;
+
+  function frame(now) {
+    const t = Math.min(1, (now - start) / duration);
+    if (t < 0.78) {
+      const dy = -(t / 0.78) * 75;
+      bubble.style.transform = `translateY(${Math.round(dy)}px)`;
+      bubble.style.opacity = '0.85';
+    } else {
+      const popT = (t - 0.78) / 0.22;
+      bubble.style.transform = `translateY(-75px) scale(${1 + popT * 0.6})`;
+      bubble.style.opacity = String(Math.max(0, 1 - popT));
+    }
+    if (t < 1) {
+      requestAnimationFrame(frame);
+    } else {
+      bubble.remove();
+    }
+  }
+
+  requestAnimationFrame(frame);
+}
+
+export function triggerHeartBurst(event) {
+  if (typeof document === 'undefined') return;
+  const target = event?.currentTarget;
+  let originX = window.innerWidth / 2;
+  let originY = window.innerHeight / 2;
+  if (target && target.getBoundingClientRect) {
+    const rect = target.getBoundingClientRect();
+    originX = rect.left + rect.width / 2;
+    originY = rect.top + rect.height / 2;
+  }
+
+  const container = document.createElement('div');
+  container.style.position = 'fixed';
+  container.style.inset = '0';
+  container.style.pointerEvents = 'none';
+  container.style.zIndex = '9999';
+  document.body.appendChild(container);
+
+  const hearts = Array.from({ length: 7 }, () => {
+    const el = document.createElement('span');
+    el.textContent = '♥';
+    el.style.position = 'absolute';
+    el.style.fontSize = `${12 + Math.floor(Math.random() * 6)}px`;
+    el.style.color = Math.random() > 0.3 ? '#FB7185' : '#F472B6';
+    el.style.fontFamily = 'monospace';
+    container.appendChild(el);
+    const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.1;
+    const speed = 60 + Math.random() * 80;
+    return { el, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 20 };
+  });
+
+  const start = performance.now();
+  const duration = 700;
+  function frame(now) {
+    const t = Math.min(1, (now - start) / duration);
+    const alpha = Math.max(0, 1 - t * t);
+    hearts.forEach((h) => {
+      const dx = h.vx * t;
+      const dy = h.vy * t + 90 * t * t;
+      h.el.style.transform = `translate(${originX + dx}px, ${originY + dy}px)`;
+      h.el.style.opacity = String(alpha);
+    });
+    if (t < 1) {
+      requestAnimationFrame(frame);
+    } else {
+      container.remove();
+    }
+  }
+  requestAnimationFrame(frame);
+}
+

@@ -24,6 +24,16 @@ export default function App() {
     return <AuthScreen store={store} />;
   }
 
+  if (store.cloudLoading) {
+    return (
+      <div className="min-h-screen w-full max-w-[390px] mx-auto flex flex-col items-center justify-center px-page-margin gap-3">
+        <span className="font-pixel text-[13px] text-primary">
+          CARGANDO TU CUENTA...
+        </span>
+      </div>
+    );
+  }
+
   if (!store.state.hasCompletedOnboarding) {
     return <OnboardingScreen store={store} />;
   }

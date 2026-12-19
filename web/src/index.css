@@ -205,6 +205,74 @@
   animation: screenEnterLeft 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes petSquash {
+  0%, 100% { transform: scale(1, 1); }
+  25% { transform: scale(1.22, 0.78); }
+  55% { transform: scale(0.88, 1.16) translateY(-8px); }
+  80% { transform: scale(1.06, 0.94); }
+}
+
+@keyframes petHop {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-14px); }
+  70% { transform: translateY(-4px); }
+}
+
+@keyframes petDogShake {
+  0%, 100% { transform: translateX(0) translateY(0); }
+  15% { transform: translateX(-6px) translateY(-5px); }
+  30% { transform: translateX(6px) translateY(0); }
+  45% { transform: translateX(-5px) translateY(-6px); }
+  65% { transform: translateX(4px) translateY(0); }
+}
+
+@keyframes petSnap {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  30% { transform: rotate(-12deg) scale(1.08); }
+  60% { transform: rotate(8deg) scale(0.96); }
+}
+
+@keyframes petVortexSpin {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(0.82); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+@keyframes petStarSpin {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.14); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+@keyframes petMoonSway {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  25% { transform: rotate(-14deg) translateY(-5px); }
+  75% { transform: rotate(14deg) translateY(-5px); }
+}
+
+@keyframes petDizzyFall {
+  0% { transform: rotate(0deg); }
+  18% { transform: rotate(90deg) translateY(6px); }
+  78% { transform: rotate(90deg) translateY(6px); }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes petParticleFloat {
+  0% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-26px) scale(0.8); }
+}
+
+.pet-anim-droplet { animation: petSquash 650ms steps(8, end); }
+.pet-anim-cat { animation: petHop 650ms steps(8, end); }
+.pet-anim-dog { animation: petDogShake 700ms steps(8, end); }
+.pet-anim-human { animation: petHop 600ms steps(8, end); }
+.pet-anim-crocodile { animation: petSnap 600ms steps(6, end); }
+.pet-anim-blackhole { animation: petVortexSpin 750ms linear; }
+.pet-anim-star { animation: petStarSpin 700ms linear; }
+.pet-anim-moon { animation: petMoonSway 850ms ease-in-out; }
+.pet-anim-dizzy { animation: petDizzyFall 1150ms ease-in-out; }
+.pet-particle-float { animation: petParticleFloat 700ms steps(8, end) forwards; }
+
 /* Modo claro suave cuando html no tiene .dark */
 html:not(.dark) body {
   background-color: #eaf7fc;
@@ -241,6 +309,11 @@ html:not(.dark) .bg-surface-container-low {
 }
 
 html:not(.dark) .border-surface-container-highest {
+  border-color: #94a3b8 !important;
+}
+
+html:not(.dark) .bg-surface\/85 {
+  background-color: rgba(255, 255, 255, 0.88) !important;
   border-color: #94a3b8 !important;
 }
 

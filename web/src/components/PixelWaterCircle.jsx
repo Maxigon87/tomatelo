@@ -5,7 +5,20 @@ const GRID_SIZE = 36; // 36x36 bloques pixelados (~5px cada uno en 188px)
 export function PixelWaterCircle({ progress = 0, currentMl = 0 }) {
   const [phase, setPhase] = useState(0);
   const [agitation, setAgitation] = useState(0);
+  const [tiltSlope, setTiltSlope] = useState(0);
   const prevMlRef = useRef(currentMl);
+
+  useEffect(() => {
+    const handleOrientation = (e) => {
+      if (typeof e.gamma !== 'number') return;
+      // gamma: inclinación lateral (-90 a 90). Limitamos a +/-45 grados.
+      const clampedGamma = Math.max(-45, Math.min(45, e.gamma));
+      const normalized = clampedGamma / 45; // -1 a 1
+      setTiltSlope((prev) => prev * 0.75 + normalized * 0.25);
+    };
+    window.addEventListener('deviceorientation', handleOrientation);
+    return () => window.removeEventListener('deviceorientation', handleOrientation);
+  }, []);
 
   useEffect(() => {
     let rafId;
@@ -38,7 +51,8 @@ export function PixelWaterCircle({ progress = 0, currentMl = 0 }) {
   const columns = [];
   for (let x = 0; x < GRID_SIZE; x++) {
     const wave = Math.sin(phase + x * 0.45) * waveAmp;
-    const surfaceY = Math.round(baseRow + wave);
+    const tiltOffset = ((x - GRID_SIZE / 2) / (GRID_SIZE / 2)) * (tiltSlope * 4.5);
+    const surfaceY = Math.round(baseRow + wave + tiltOffset);
     if (surfaceY < GRID_SIZE) {
       const clampedY = Math.max(0, surfaceY);
       // Cuerpo del agua

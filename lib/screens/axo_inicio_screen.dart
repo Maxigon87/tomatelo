@@ -3,6 +3,7 @@ import 'package:tomatelo/services/axo_store.dart';
 import 'package:tomatelo/theme/axo_theme.dart';
 import 'package:tomatelo/widgets/axo_common_widgets.dart';
 import 'package:tomatelo/widgets/axo_pixel_sprite.dart';
+import 'package:tomatelo/widgets/interactive_pet.dart';
 import 'package:tomatelo/widgets/pixel_water_circle.dart';
 import 'package:tomatelo/widgets/pixel_water_splash.dart';
 
@@ -163,45 +164,78 @@ class AxoInicioScreen extends StatelessWidget {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Transform.translate(
-                                offset: Offset(0, (0.5 - store.progressRatio) * 14),
-                                child: AxoPixelSprite(
-                                  mood: mood,
-                                  petType: store.petType,
-                                  primaryHex: store.petPrimaryColor,
-                                  secondaryHex: store.petSecondaryColor,
-                                  humanOutfit: store.humanOutfit,
-                                  humanSkinHex: store.humanSkinColor,
-                                  humanGender: store.humanGender,
-                                  humanHairHex: store.humanHairColor,
-                                  underwater: store.progressRatio >= 0.45,
-                                  size: 92,
-                                ),
+                              Builder(
+                                builder: (context) {
+                                  final isFloatingPet = const [
+                                    'moon',
+                                    'blackhole',
+                                    'star',
+                                  ].contains(store.petType);
+                                  final isInWater = store.progressRatio >= 0.45;
+                                  final shouldFloat = isFloatingPet || isInWater;
+                                  return Transform.translate(
+                                    offset: Offset(
+                                      0,
+                                      shouldFloat
+                                          ? (0.5 - store.progressRatio) * 14
+                                          : 8,
+                                    ),
+                                    child: InteractivePet(
+                                      mood: mood,
+                                      petType: store.petType,
+                                      primaryHex: store.petPrimaryColor,
+                                      secondaryHex: store.petSecondaryColor,
+                                      humanOutfit: store.humanOutfit,
+                                      humanSkinHex: store.humanSkinColor,
+                                      humanGender: store.humanGender,
+                                      humanHairHex: store.humanHairColor,
+                                      underwater: isInWater,
+                                      animate: shouldFloat,
+                                      size: 92,
+                                    ),
+                                  );
+                                },
                               ),
                               const SizedBox(height: 2),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.baseline,
-                                textBaseline: TextBaseline.alphabetic,
-                                children: [
-                                  Text(
-                                    currentLiters,
-                                    style: AxoColors.mono(
-                                      size: 28,
-                                      weight: FontWeight.w700,
-                                      letterSpacing: -0.5,
-                                    ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: (store.effectiveIsDarkMode
+                                          ? AxoColors.surface
+                                          : Colors.white)
+                                      .withValues(alpha: 0.85),
+                                  border: Border.all(
+                                    color: AxoColors.outlineVariant,
+                                    width: 2,
                                   ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    '/ $goalLiters L',
-                                    style: AxoColors.mono(
-                                      size: 12,
-                                      weight: FontWeight.w500,
-                                      color: AxoColors.onSurfaceVariant,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                                  textBaseline: TextBaseline.alphabetic,
+                                  children: [
+                                    Text(
+                                      currentLiters,
+                                      style: AxoColors.mono(
+                                        size: 28,
+                                        weight: FontWeight.w700,
+                                        letterSpacing: -0.5,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '/ $goalLiters L',
+                                      style: AxoColors.mono(
+                                        size: 12,
+                                        weight: FontWeight.w500,
+                                        color: AxoColors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ],
                           ),
@@ -286,7 +320,7 @@ class AxoInicioScreen extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: _QuickAddMcSlot(
-                      icon: Icons.local_cafe_outlined,
+                      icon: Icons.sports_bar_outlined,
                       ml: store.presetTermo,
                       label: 'Termo',
                       onAdd: () => store.addWater(store.presetTermo),
@@ -351,6 +385,69 @@ class AxoInicioScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              const SizedBox(height: 18),
+
+              // Mini lista HOY con borde de 2px estilo bloques
+              McPanel(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('HOY', style: AxoColors.pixel(size: 11)),
+                        Text(
+                          '${store.todayHistoryStack.length} ${store.todayHistoryStack.length == 1 ? 'registro' : 'registros'}',
+                          style: AxoColors.mono(
+                            size: 12,
+                            color: AxoColors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    if (store.todayHistoryStack.isEmpty)
+                      Text(
+                        'Aún no sumaste agua hoy. ¡Toca un botón arriba!',
+                        style: AxoColors.jakarta(
+                          size: 12,
+                          color: AxoColors.onSurfaceVariant,
+                        ),
+                      )
+                    else
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: store.todayHistoryStack.reversed
+                            .take(6)
+                            .map(
+                              (ml) => Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AxoColors.surfaceContainerLowest,
+                                  border: Border.all(
+                                    color: AxoColors.outlineVariant,
+                                    width: 2,
+                                  ),
+                                ),
+                                child: Text(
+                                  '+$ml ml',
+                                  style: AxoColors.mono(
+                                    size: 12,
+                                    color: AxoColors.primary,
+                                  ),
+                                ),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -391,7 +488,7 @@ class _QuickAddMcSlot extends StatelessWidget {
               Text(
                 '+$ml ml',
                 style: AxoColors.pixel(
-                  size: 12,
+                  size: 14,
                   color: AxoColors.primary,
                 ),
               ),

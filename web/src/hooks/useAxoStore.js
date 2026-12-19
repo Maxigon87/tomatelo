@@ -100,6 +100,8 @@ export function useAxoStore() {
   });
 
   const [accountUid, setAccountUid] = useState('');
+  const [cloudSyncedUid, setCloudSyncedUid] = useState('');
+  const [cloudLoading, setCloudLoading] = useState(() => Boolean(localStorage.getItem(SESSION_KEY)));
   const [state, setState] = useState(() => loadStateForEmail(accountEmail));
 
   useEffect(() => {
@@ -109,9 +111,9 @@ export function useAxoStore() {
         localStorage.setItem(SESSION_KEY, clean);
         setAccountEmail(clean);
         setAccountUid(fbUser.uid);
+        setCloudLoading(true);
 
         const localLoaded = loadStateForEmail(clean);
-        setState(localLoaded);
 
         try {
           const snap = await getDoc(doc(db, 'axo_users', fbUser.uid));
@@ -129,10 +131,18 @@ export function useAxoStore() {
             };
             setState(merged);
             localStorage.setItem(`${STATE_PREFIX}${clean}`, JSON.stringify(merged));
+          } else {
+            setState(localLoaded);
           }
         } catch (e) {
           console.warn('No se pudo leer estado desde Firestore:', e);
+          setState(localLoaded);
+        } finally {
+          setCloudSyncedUid(fbUser.uid);
+          setCloudLoading(false);
         }
+      } else {
+        setCloudLoading(false);
       }
     });
     return () => unsub();
@@ -140,17 +150,17 @@ export function useAxoStore() {
 
   useEffect(() => {
     if (!accountEmail) return;
+    // No sobrescribir Firestore hasta terminar de leer la nube para este usuario
+    if (!accountUid || cloudSyncedUid !== accountUid) return;
     try {
       localStorage.setItem(`${STATE_PREFIX}${accountEmail}`, JSON.stringify(state));
     } catch (e) {
       console.warn('Error guardando en localStorage:', e);
     }
-    if (accountUid) {
-      setDoc(doc(db, 'axo_users', accountUid), state, { merge: true }).catch((e) => {
-        console.warn('Error sincronizando con Firestore:', e);
-      });
-    }
-  }, [state, accountEmail, accountUid]);
+    setDoc(doc(db, 'axo_users', accountUid), state, { merge: true }).catch((e) => {
+      console.warn('Error sincronizando con Firestore:', e);
+    });
+  }, [state, accountEmail, accountUid, cloudSyncedUid]);
 
   const signInOrRegister = useCallback(async ({ email, password, isRegister }) => {
     const cleanEmail = (email || '').trim().toLowerCase();
@@ -434,6 +444,7 @@ export function useAxoStore() {
 
   return {
     isAuthenticated: Boolean(accountEmail),
+    cloudLoading,
     accountEmail,
     signInOrRegister,
     recoverPassword,

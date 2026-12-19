@@ -109,6 +109,14 @@ class _AxoHistorialScreenState extends State<AxoHistorialScreen>
       return store.dailyIntakeByDate[AxoStore.dateKey(d)] ?? 0;
     });
 
+    final recordedKeys = store.dailyIntakeByDate.entries
+        .where((e) => e.value > 0)
+        .map((e) => e.key)
+        .toList()
+      ..sort();
+    final String firstRecordedKey =
+        recordedKeys.isNotEmpty ? recordedKeys.first : AxoStore.dateKey(today);
+
     int elapsedDays = 0;
     int totalWeekMl = 0;
     int metWeekDays = 0;
@@ -470,12 +478,15 @@ class _AxoHistorialScreenState extends State<AxoHistorialScreen>
                             isToday ? store.effectiveGoalMl : goalMl;
                         final double ratio = target > 0 ? (ml / target) : 0;
 
+                        final dKey = AxoStore.dateKey(dt);
+                        final bool isBeforeFirst =
+                            dKey.compareTo(firstRecordedKey) < 0;
                         final bool isRevealed = dayNum <= _revealedDay;
                         Color bg;
                         Color fg;
                         Color borderCol;
 
-                        if (isFuture || !isRevealed) {
+                        if (isFuture || !isRevealed || isBeforeFirst) {
                           bg = AxoColors.surfaceContainerLowest;
                           fg = AxoColors.outline;
                           borderCol = AxoColors.surfaceContainerHigh;

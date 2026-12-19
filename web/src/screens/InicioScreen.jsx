@@ -1,4 +1,4 @@
-import { AxoSprite } from '../components/AxoSprite';
+import { InteractivePet } from '../components/InteractivePet';
 import { PixelWaterCircle } from '../components/PixelWaterCircle';
 import { StreakBadge, PixelSwitch, ThemeToggleButton } from '../components/CommonUI';
 import { triggerPixelWaterSplash } from '../utils/pixelWaterSplash';
@@ -51,13 +51,15 @@ export function InicioScreen({ store }) {
     moodText = '¡Racha asegurada! Vas por el 100%';
   }
 
-  const dashOffset = (CIRCUMFERENCE * (1 - progressRatio)).toFixed(2);
+  const isFloatingPet = ['moon', 'blackhole', 'star'].includes(state.petType);
+  const isInWater = progressRatio >= 0.45;
+  const shouldFloat = isFloatingPet || isInWater;
   const canUndo = state.todayHistoryStack.length > 0;
 
   const quickPresets = [
     { label: 'Vaso', ml: state.presetVaso, icon: 'local_drink' },
-    { label: 'Botella', ml: state.presetBotella, icon: 'water_drop' },
-    { label: 'Termo', ml: state.presetTermo, icon: 'local_cafe' },
+    { label: 'Botella', ml: state.presetBotella, icon: 'water_bottle' },
+    { label: 'Termo', ml: state.presetTermo, icon: 'water_full' },
   ];
 
   const handleQuickAdd = (e, ml) => {
@@ -95,10 +97,12 @@ export function InicioScreen({ store }) {
               <div
                 className="w-24 h-24 flex items-center justify-center transition-transform duration-500"
                 style={{
-                  transform: `translateY(${Math.round((0.5 - progressRatio) * 14)}px)`,
+                  transform: shouldFloat
+                    ? `translateY(${Math.round((0.5 - progressRatio) * 14)}px)`
+                    : 'translateY(8px)',
                 }}
               >
-                <AxoSprite
+                <InteractivePet
                   mood={mood}
                   petType={state.petType}
                   primaryHex={state.petPrimaryColor}
@@ -107,11 +111,12 @@ export function InicioScreen({ store }) {
                   humanSkinHex={state.humanSkinColor}
                   humanGender={state.humanGender}
                   humanHairHex={state.humanHairColor}
-                  underwater={progressRatio >= 0.45}
+                  underwater={isInWater}
+                  animate={shouldFloat}
                 />
               </div>
 
-              <div className="flex items-baseline gap-1 mt-0.5">
+              <div className="inline-flex items-baseline gap-1 mt-1 px-3 py-1 bg-surface/85 border-2 border-outline-variant/80">
                 <span className="font-mono text-mono-lg text-on-surface tabular-nums">
                   {(currentMl / 1000).toFixed(1)}
                 </span>
@@ -160,7 +165,7 @@ export function InicioScreen({ store }) {
                 >
                   {item.icon}
                 </span>
-                <span className="font-pixel text-[12px] text-primary tabular-nums">
+                <span className="font-pixel text-[14px] text-primary tabular-nums">
                   +{item.ml} ml
                 </span>
                 <span className="font-body text-body-sm text-on-surface-variant">{item.label}</span>
@@ -191,6 +196,36 @@ export function InicioScreen({ store }) {
 
             <PixelSwitch checked={state.heatActiveToday} onChange={toggleHeat} />
           </div>
+        </section>
+
+        {/* Mini lista HOY con borde de 2px estilo bloques */}
+        <section aria-label="Registros de hoy" className="w-full mc-panel p-3.5 flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <span className="font-pixel text-[11px] text-on-surface">HOY</span>
+            <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+              {state.todayHistoryStack.length}{' '}
+              {state.todayHistoryStack.length === 1 ? 'registro' : 'registros'}
+            </span>
+          </div>
+          {state.todayHistoryStack.length === 0 ? (
+            <p className="font-body text-body-sm text-on-surface-variant">
+              Aún no sumaste agua hoy. ¡Toca un botón arriba!
+            </p>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {state.todayHistoryStack
+                .slice(-6)
+                .reverse()
+                .map((ml, idx) => (
+                  <span
+                    key={`${idx}-${ml}`}
+                    className="px-2 py-1 bg-surface-container-lowest border-2 border-outline-variant font-mono text-mono-sm text-primary tabular-nums"
+                  >
+                    +{ml} ml
+                  </span>
+                ))}
+            </div>
+          )}
         </section>
       </main>
     </>

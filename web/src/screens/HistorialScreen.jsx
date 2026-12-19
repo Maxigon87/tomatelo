@@ -62,6 +62,12 @@ export function HistorialScreen({ store }) {
     return state.dailyIntakeByDate[formatDateKey(d)] || 0;
   });
 
+  // Primer día con registro real en la nube (para no mostrar alertas en días previos)
+  const recordedKeys = Object.keys(state.dailyIntakeByDate || {})
+    .filter((k) => (state.dailyIntakeByDate[k] || 0) > 0)
+    .sort();
+  const firstRecordedKey = recordedKeys.length > 0 ? recordedKeys[0] : formatDateKey(today);
+
   let elapsedDays = 0;
   let totalWeekMl = 0;
   let metWeekDays = 0;
@@ -141,22 +147,29 @@ export function HistorialScreen({ store }) {
 
             <div className="grid grid-cols-7 gap-2 items-end h-36 pt-2">
               {weekValues.map((ml, i) => {
+                const d = new Date(monday);
+                d.setDate(monday.getDate() + i);
+                const dKey = formatDateKey(d);
+                const isBeforeFirst = dKey < firstRecordedKey;
                 const isToday = i === todayWeekdayIdx;
                 const isFuture = i > todayWeekdayIdx;
                 const target = isToday ? effectiveGoalMl : baseGoalMl;
                 const isMet = !isFuture && ml >= Math.round(target * 0.8);
 
-                const pctHeight = isFuture
+                const pctHeight = isFuture || isBeforeFirst
                   ? 12
                   : Math.max(10, Math.min(100, Math.round((ml / maxBarRef) * 100)));
 
                 let barClass = 'bg-surface-container-highest border-2 border-outline-variant';
-                if (isFuture) {
+                if (isFuture || isBeforeFirst) {
                   barClass = 'bg-surface-container-high border-2 border-outline-variant';
                 } else if (isMet) {
                   barClass = 'bg-primary-container border-2 border-primary';
                 } else if (isToday) {
                   barClass = 'bg-secondary/75 border-2 border-secondary';
+                } else {
+                  // Día pasado activo que no llegó a la meta: rojo suave
+                  barClass = 'bg-[#EF4444]/80 border-2 border-[#FCA5A5]';
                 }
 
                 return (
@@ -215,10 +228,12 @@ export function HistorialScreen({ store }) {
               const target = isToday ? effectiveGoalMl : baseGoalMl;
               const ratio = target > 0 ? ml / target : 0;
 
+              const dKey = formatDateKey(dt);
+              const isBeforeFirst = dKey < firstRecordedKey;
               const isRevealed = dayNum <= revealedDay;
               let cellClass =
                 'bg-surface-container-high text-on-surface-variant border-2 border-outline-variant';
-              if (isFuture || !isRevealed) {
+              if (isFuture || !isRevealed || isBeforeFirst) {
                 cellClass =
                   'bg-surface-container-lowest text-outline border-2 border-surface-container-high';
               } else if (isToday && ratio < 0.8) {

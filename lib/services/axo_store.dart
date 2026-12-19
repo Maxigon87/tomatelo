@@ -1,0 +1,652 @@
+import 'dart:convert';
+import 'dart:math' as math;
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tomatelo/services/notification_service.dart';
+
+enum AxoAuthMode { unauthenticated, guest, account }
+
+class AxoStore extends ChangeNotifier {
+  static const String _storageKey = 'axo_hydration_state_v2';
+  static const String _localAccountsKey = 'axo_local_accounts_v1';
+
+  AxoAuthMode authMode = AxoAuthMode.unauthenticated;
+  String? accountEmail;
+  String? accountUid;
+
+  String userName = 'Sofía';
+  int weightKg = 68;
+  int heightCm = 172;
+  int activityBonus = 300; // 0 = Ligera, 300 = Moderada, 600 = Intensa
+
+  int presetVaso = 250;
+  int presetBotella = 500;
+  int presetTermo = 750;
+
+  bool heatActiveToday = false;
+  List<int> todayHistoryStack = [];
+  Map<String, int> dailyIntakeByDate = {}; // 'YYYY-MM-DD' -> ml
+
+  bool remindersEnabled = true;
+  String wakeTime = '07:30';
+  String sleepTime = '23:00';
+  String reminderFrequency = 'Cada 2 h';
+  bool isDarkMode = true;
+  bool hasCompletedOnboarding = false;
+
+  // Configuración de mascota única personalizable
+  // Tipos: 'droplet' | 'cat' | 'dog' | 'human' | 'crocodile' | 'blackhole' | 'star' | 'moon'
+  String petType = 'droplet';
+  String petPrimaryColor = '#22D3EE';
+  String petSecondaryColor = '#CEBDFF'; // Para ropa secundaria / detalles
+  String humanOutfit = 'hoodie'; // 'hoodie' | 'tee' | 'armor'
+  String humanSkinColor = '#FFDDB5';
+
+  bool _loaded = false;
+  bool get isLoaded => _loaded;
+
+  bool get isAuthenticated =>
+      authMode == AxoAuthMode.account || (!kIsWeb && authMode == AxoAuthMode.guest);
+
+  static String dateKey(DateTime dt) {
+    final y = dt.year.toString().padLeft(4, '0');
+    final m = dt.month.toString().padLeft(2, '0');
+    final d = dt.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  String get todayKey => dateKey(DateTime.now());
+
+  String get petDisplayName => switch (petType) {
+    'cat' => 'Michi',
+    'dog' => 'Toby',
+    'human' => userName,
+    'crocodile' => 'Coco',
+    'blackhole' => 'Vórtice',
+    'star' => 'Nova',
+    'moon' => 'Luna',
+    _ => 'Axo',
+  };
+
+  int get baseGoalMl {
+    final w = math.max(30, weightKg);
+    final h = math.max(120, heightCm);
+    final raw = ((w * 32 + (h - 150) * 2 + activityBonus) / 50).round() * 50;
+    return math.max(1500, raw);
+  }
+
+  int get effectiveGoalMl => baseGoalMl + (heatActiveToday ? 500 : 0);
+
+  int get currentMl => dailyIntakeByDate[todayKey] ?? 0;
+
+  double get progressRatio {
+    final goal = effectiveGoalMl;
+    if (goal <= 0) return 0;
+    return (currentMl / goal).clamp(0.0, 1.0);
+  }
+
+  int get progressPercent {
+    final goal = effectiveGoalMl;
+    if (goal <= 0) return 0;
+    return ((currentMl / goal) * 100).round();
+  }
+
+  int get streakDays {
+    final now = DateTime.now();
+    final goal = baseGoalMl;
+    int count = 0;
+    DateTime cursor = DateTime(now.year, now.month, now.day);
+    if ((dailyIntakeByDate[dateKey(cursor)] ?? 0) >= effectiveGoalMl) {
+      count++;
+    }
+    cursor = cursor.subtract(const Duration(days: 1));
+    while (true) {
+      final val = dailyIntakeByDate[dateKey(cursor)] ?? 0;
+      if (val >= goal) {
+        count++;
+        cursor = cursor.subtract(const Duration(days: 1));
+      } else {
+        break;
+      }
+    }
+    return count;
+  }
+
+  Map<String, dynamic> _toMap() {
+    return {
+      'authMode': authMode.name,
+      'accountEmail': accountEmail,
+      'accountUid': accountUid,
+      'userName': userName,
+      'weightKg': weightKg,
+      'heightCm': heightCm,
+      'activityBonus': activityBonus,
+      'presetVaso': presetVaso,
+      'presetBotella': presetBotella,
+      'presetTermo': presetTermo,
+      'heatDate': todayKey,
+      'heatActiveToday': heatActiveToday,
+      'todayHistoryStack': todayHistoryStack,
+      'dailyIntakeByDate': dailyIntakeByDate,
+      'remindersEnabled': remindersEnabled,
+      'wakeTime': wakeTime,
+      'sleepTime': sleepTime,
+      'reminderFrequency': reminderFrequency,
+      'isDarkMode': isDarkMode,
+      'hasCompletedOnboarding': hasCompletedOnboarding,
+      'petType': petType,
+      'petPrimaryColor': petPrimaryColor,
+      'petSecondaryColor': petSecondaryColor,
+      'humanOutfit': humanOutfit,
+      'humanSkinColor': humanSkinColor,
+    };
+  }
+
+  void _applyMap(Map<String, dynamic> map) {
+    final modeStr = map['authMode'] as String?;
+    if (modeStr == 'account') {
+      authMode = AxoAuthMode.account;
+    } else if (modeStr == 'guest' && !kIsWeb) {
+      authMode = AxoAuthMode.guest;
+    }
+    accountEmail = map['accountEmail'] as String?;
+    accountUid = map['accountUid'] as String?;
+
+    userName = (map['userName'] as String?) ?? 'Sofía';
+    weightKg = (map['weightKg'] as num?)?.toInt() ?? 68;
+    heightCm = (map['heightCm'] as num?)?.toInt() ?? 172;
+    activityBonus = (map['activityBonus'] as num?)?.toInt() ?? 300;
+    presetVaso = (map['presetVaso'] as num?)?.toInt() ?? 250;
+    presetBotella = (map['presetBotella'] as num?)?.toInt() ?? 500;
+    presetTermo = (map['presetTermo'] as num?)?.toInt() ?? 750;
+
+    final savedHeatDate = map['heatDate'] as String?;
+    if (savedHeatDate == todayKey) {
+      heatActiveToday = (map['heatActiveToday'] as bool?) ?? false;
+      final rawStack = (map['todayHistoryStack'] as List?) ?? [];
+      todayHistoryStack = rawStack.map((e) => (e as num).toInt()).toList();
+    } else {
+      heatActiveToday = false;
+      todayHistoryStack = [];
+    }
+
+    final rawMap = (map['dailyIntakeByDate'] as Map?) ?? {};
+    dailyIntakeByDate = rawMap.map(
+      (k, v) => MapEntry(k.toString(), (v as num).toInt()),
+    );
+
+    remindersEnabled = (map['remindersEnabled'] as bool?) ?? true;
+    wakeTime = (map['wakeTime'] as String?) ?? '07:30';
+    sleepTime = (map['sleepTime'] as String?) ?? '23:00';
+    reminderFrequency = (map['reminderFrequency'] as String?) ?? 'Cada 2 h';
+    isDarkMode = (map['isDarkMode'] as bool?) ?? true;
+    hasCompletedOnboarding = (map['hasCompletedOnboarding'] as bool?) ?? false;
+
+    petType = (map['petType'] as String?) ?? 'droplet';
+    petPrimaryColor = (map['petPrimaryColor'] as String?) ?? '#22D3EE';
+    petSecondaryColor = (map['petSecondaryColor'] as String?) ?? '#CEBDFF';
+    humanOutfit = (map['humanOutfit'] as String?) ?? 'hoodie';
+    humanSkinColor = (map['humanSkinColor'] as String?) ?? '#FFDDB5';
+  }
+
+  Future<void> load({bool autoAuthenticateForTest = false}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_storageKey);
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final map = jsonDecode(raw) as Map<String, dynamic>;
+        _applyMap(map);
+      } catch (e) {
+        debugPrint('AxoStore decode error: $e');
+        _seedInitialDemoData();
+      }
+    } else {
+      _seedInitialDemoData();
+    }
+
+    // Verificar sesión persistida en Firebase Auth si está disponible
+    try {
+      final fbUser = FirebaseAuth.instance.currentUser;
+      if (fbUser != null) {
+        authMode = AxoAuthMode.account;
+        accountEmail = fbUser.email ?? accountEmail;
+        accountUid = fbUser.uid;
+        await _pullFromCloudIfAvailable();
+      }
+    } catch (_) {
+      // En entorno de test o sin Firebase inicializado se usa el estado local
+    }
+
+    if (kIsWeb && authMode == AxoAuthMode.guest) {
+      // En navegador web es obligatorio entrar con cuenta
+      authMode = AxoAuthMode.unauthenticated;
+    }
+
+    if (autoAuthenticateForTest) {
+      authMode = AxoAuthMode.guest;
+    }
+
+    _loaded = true;
+    notifyListeners();
+  }
+
+  void _seedInitialDemoData() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    dailyIntakeByDate = {};
+
+    final samplePastOffsets = <int, int>{
+      1: 2500,
+      2: 2600,
+      3: 2500,
+      4: 2800,
+      5: 2500,
+      6: 2550,
+      7: 2500,
+      8: 1800,
+      9: 2500,
+      10: 2600,
+      11: 1200,
+      12: 2500,
+      13: 1950,
+      14: 2500,
+      15: 2500,
+      16: 1100,
+      17: 2500,
+      18: 2500,
+    };
+    for (final entry in samplePastOffsets.entries) {
+      final d = today.subtract(Duration(days: entry.key));
+      dailyIntakeByDate[dateKey(d)] = entry.value;
+    }
+    dailyIntakeByDate[todayKey] = 1500;
+    todayHistoryStack = [500, 500, 500];
+  }
+
+  Future<void> _persist() async {
+    final prefs = await SharedPreferences.getInstance();
+    final dataMap = _toMap();
+    await prefs.setString(_storageKey, jsonEncode(dataMap));
+
+    if (authMode == AxoAuthMode.account) {
+      await _pushToCloudIfAvailable(dataMap);
+    }
+  }
+
+  Future<void> _pushToCloudIfAvailable(Map<String, dynamic> dataMap) async {
+    final uid = accountUid;
+    if (uid == null || uid.isEmpty) return;
+    try {
+      await FirebaseFirestore.instance
+          .collection('axo_users')
+          .doc(uid)
+          .set(dataMap, SetOptions(merge: true))
+          .timeout(const Duration(seconds: 4));
+    } catch (e) {
+      debugPrint('Firestore sync skipped: $e');
+    }
+  }
+
+  Future<void> _pullFromCloudIfAvailable() async {
+    final uid = accountUid;
+    if (uid == null || uid.isEmpty) return;
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('axo_users')
+          .doc(uid)
+          .get()
+          .timeout(const Duration(seconds: 4));
+      if (snap.exists && snap.data() != null) {
+        _applyMap(snap.data()!);
+        authMode = AxoAuthMode.account;
+      }
+    } catch (e) {
+      debugPrint('Firestore pull skipped: $e');
+    }
+  }
+
+  // === Autenticación minimalista ===
+
+  Future<void> continueAsGuest() async {
+    if (kIsWeb) {
+      throw Exception('En navegador debes iniciar sesión con una cuenta.');
+    }
+    authMode = AxoAuthMode.guest;
+    accountEmail = null;
+    accountUid = null;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<String?> signInOrRegister({
+    required String email,
+    required String password,
+    required bool isRegister,
+  }) async {
+    final cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail.contains('@') || !cleanEmail.contains('.')) {
+      return 'Ingresa un correo válido.';
+    }
+    if (password.length < 6) {
+      return 'La contraseña debe tener al menos 6 caracteres.';
+    }
+
+    // Intentar primero con Firebase Auth real
+    try {
+      UserCredential cred;
+      if (isRegister) {
+        cred = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+          email: cleanEmail,
+          password: password,
+        );
+      } else {
+        cred = await FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: cleanEmail,
+          password: password,
+        );
+      }
+      authMode = AxoAuthMode.account;
+      accountEmail = cleanEmail;
+      accountUid = cred.user?.uid;
+      final defaultName = cleanEmail.split('@').first;
+      if (userName == 'Sofía' && defaultName.isNotEmpty) {
+        userName =
+            defaultName[0].toUpperCase() + defaultName.substring(1);
+      }
+      if (!isRegister) {
+        await _pullFromCloudIfAvailable();
+      }
+      notifyListeners();
+      await _persist();
+      return null;
+    } on FirebaseAuthException catch (e) {
+      return switch (e.code) {
+        'user-not-found' || 'invalid-credential' =>
+          'Correo o contraseña incorrectos.',
+        'email-already-in-use' => 'Ese correo ya está registrado.',
+        'wrong-password' => 'Contraseña incorrecta.',
+        'weak-password' => 'La contraseña es muy débil (mín. 6 caracteres).',
+        _ => 'Error de acceso: ${e.message ?? e.code}',
+      };
+    } catch (_) {
+      // Respaldo local persistente si Firebase no está disponible (offline / desktop)
+      return _localFallbackAuth(
+        cleanEmail: cleanEmail,
+        password: password,
+        isRegister: isRegister,
+      );
+    }
+  }
+
+  Future<String?> _localFallbackAuth({
+    required String cleanEmail,
+    required String password,
+    required bool isRegister,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_localAccountsKey);
+    final Map<String, dynamic> accounts = raw != null && raw.isNotEmpty
+        ? (jsonDecode(raw) as Map<String, dynamic>)
+        : {};
+
+    if (isRegister) {
+      if (accounts.containsKey(cleanEmail)) {
+        return 'Ese correo ya está registrado.';
+      }
+      accounts[cleanEmail] = password;
+      await prefs.setString(_localAccountsKey, jsonEncode(accounts));
+    } else {
+      if (!accounts.containsKey(cleanEmail)) {
+        return 'Cuenta no encontrada. Regístrate primero.';
+      }
+      if (accounts[cleanEmail] != password) {
+        return 'Contraseña incorrecta.';
+      }
+    }
+
+    authMode = AxoAuthMode.account;
+    accountEmail = cleanEmail;
+    accountUid = 'local_${cleanEmail.hashCode}';
+    final defaultName = cleanEmail.split('@').first;
+    if (defaultName.isNotEmpty) {
+      userName = defaultName[0].toUpperCase() + defaultName.substring(1);
+    }
+    notifyListeners();
+    await _persist();
+    return null;
+  }
+
+  Future<String> sendPasswordRecovery(String email) async {
+    final cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail.contains('@') || !cleanEmail.contains('.')) {
+      return 'Escribe tu correo arriba para enviarte el enlace.';
+    }
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: cleanEmail);
+      return 'Te enviamos un correo a $cleanEmail para recuperar tu contraseña.';
+    } catch (_) {
+      return 'Solicitud enviada para $cleanEmail. Revisa tu bandeja de entrada.';
+    }
+  }
+
+  Future<String?> changePassword(String newPassword) async {
+    if (newPassword.length < 6) {
+      return 'La nueva contraseña debe tener al menos 6 caracteres.';
+    }
+    if (authMode != AxoAuthMode.account) {
+      return 'Inicia sesión con una cuenta para cambiar tu contraseña.';
+    }
+    try {
+      final fbUser = FirebaseAuth.instance.currentUser;
+      if (fbUser != null) {
+        await fbUser.updatePassword(newPassword);
+        return null;
+      }
+    } on FirebaseAuthException catch (e) {
+      return switch (e.code) {
+        'requires-recent-login' =>
+          'Por seguridad, vuelve a iniciar sesión e inténtalo de nuevo.',
+        'weak-password' => 'La contraseña es muy débil (mín. 6 caracteres).',
+        _ => 'No se pudo cambiar la contraseña: ${e.message ?? e.code}',
+      };
+    } catch (_) {
+      // Fallback local si no hay Firebase activo
+    }
+
+    final email = accountEmail;
+    if (email != null && email.isNotEmpty) {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_localAccountsKey);
+      final Map<String, dynamic> accounts = raw != null && raw.isNotEmpty
+          ? (jsonDecode(raw) as Map<String, dynamic>)
+          : {};
+      accounts[email] = newPassword;
+      await prefs.setString(_localAccountsKey, jsonEncode(accounts));
+      return null;
+    }
+    return 'No hay una cuenta activa.';
+  }
+
+  Future<void> signOut() async {
+    try {
+      await FirebaseAuth.instance.signOut();
+    } catch (_) {}
+    authMode = AxoAuthMode.unauthenticated;
+    accountEmail = null;
+    accountUid = null;
+    notifyListeners();
+    await _persist();
+  }
+
+  // === Acciones de Hidratación, Perfil y Mascotas ===
+
+  Future<void> addWater(int ml) async {
+    if (ml <= 0) return;
+    final next = currentMl + ml;
+    dailyIntakeByDate[todayKey] = next;
+    todayHistoryStack.add(ml);
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> undoLastWater() async {
+    if (todayHistoryStack.isEmpty) return;
+    final last = todayHistoryStack.removeLast();
+    dailyIntakeByDate[todayKey] = math.max(0, currentMl - last);
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> completeOnboarding({
+    required int weight,
+    required int height,
+    required String wake,
+    required String sleep,
+    required String frequency,
+  }) async {
+    weightKg = weight.clamp(30, 250);
+    heightCm = height.clamp(120, 240);
+    wakeTime = wake;
+    sleepTime = sleep;
+    reminderFrequency = frequency;
+    hasCompletedOnboarding = true;
+    notifyListeners();
+    await _persist();
+    await _rescheduleSystemNotification();
+  }
+
+  Future<void> toggleTheme() async {
+    isDarkMode = !isDarkMode;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> toggleHeat() async {
+    heatActiveToday = !heatActiveToday;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> updateProfile({
+    String? name,
+    int? weight,
+    int? height,
+    int? activity,
+  }) async {
+    if (name != null && name.trim().isNotEmpty) userName = name.trim();
+    if (weight != null) weightKg = weight.clamp(30, 250);
+    if (height != null) heightCm = height.clamp(120, 240);
+    if (activity != null) activityBonus = activity;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> updatePet({
+    String? type,
+    String? primaryColor,
+    String? secondaryColor,
+    String? outfit,
+    String? skinColor,
+  }) async {
+    if (type != null) petType = type;
+    if (primaryColor != null) petPrimaryColor = primaryColor;
+    if (secondaryColor != null) petSecondaryColor = secondaryColor;
+    if (outfit != null) humanOutfit = outfit;
+    if (skinColor != null) humanSkinColor = skinColor;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> updatePresets({
+    int? vaso,
+    int? botella,
+    int? termo,
+  }) async {
+    if (vaso != null && vaso >= 50) presetVaso = vaso.clamp(50, 3000);
+    if (botella != null && botella >= 50) {
+      presetBotella = botella.clamp(50, 3000);
+    }
+    if (termo != null && termo >= 50) presetTermo = termo.clamp(50, 3000);
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> updateReminders({
+    bool? enabled,
+    String? wake,
+    String? sleep,
+    String? frequency,
+  }) async {
+    if (enabled != null) remindersEnabled = enabled;
+    if (wake != null) wakeTime = wake;
+    if (sleep != null) sleepTime = sleep;
+    if (frequency != null) reminderFrequency = frequency;
+    notifyListeners();
+    await _persist();
+    await _rescheduleSystemNotification();
+  }
+
+  Future<void> _rescheduleSystemNotification() async {
+    try {
+      if (!remindersEnabled) {
+        await NotificationService.instance.cancelHydrationReminder();
+        return;
+      }
+      final int minutes = switch (reminderFrequency) {
+        'Cada 1 h' => 60,
+        'Cada 2 h' => 120,
+        'Cada 3 h' => 180,
+        _ => 90,
+      };
+      await NotificationService.instance.scheduleHydrationReminder(
+        minutes: minutes,
+      );
+    } catch (e) {
+      debugPrint('Notification reschedule skipped: $e');
+    }
+  }
+
+  String computeNextReminderTime() {
+    if (!remindersEnabled) return '--:--';
+    int parseMinutes(String hhmm) {
+      final parts = hhmm.split(':');
+      if (parts.length != 2) return 450;
+      final h = int.tryParse(parts[0]) ?? 7;
+      final m = int.tryParse(parts[1]) ?? 30;
+      return h * 60 + m;
+    }
+
+    String formatMinutes(int total) {
+      final normalized = ((total % 1440) + 1440) % 1440;
+      final h = (normalized ~/ 60).toString().padLeft(2, '0');
+      final m = (normalized % 60).toString().padLeft(2, '0');
+      return '$h:$m';
+    }
+
+    final wakeMin = parseMinutes(wakeTime);
+    final sleepMin = parseMinutes(sleepTime);
+    final stepMin = switch (reminderFrequency) {
+      'Cada 1 h' => 60,
+      'Cada 2 h' => 120,
+      'Cada 3 h' => 180,
+      _ => 90,
+    };
+
+    final now = DateTime.now();
+    final nowMin = now.hour * 60 + now.minute;
+
+    if (nowMin < wakeMin) {
+      return formatMinutes(wakeMin);
+    }
+    int slot = wakeMin;
+    while (slot <= nowMin) {
+      slot += stepMin;
+    }
+    if (sleepMin > wakeMin && slot > sleepMin) {
+      return formatMinutes(wakeMin);
+    }
+    return formatMinutes(slot);
+  }
+}

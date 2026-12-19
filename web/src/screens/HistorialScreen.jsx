@@ -1,0 +1,244 @@
+import { StreakBadge, ThemeToggleButton } from '../components/CommonUI';
+import { formatDateKey } from '../hooks/useAxoStore';
+
+const SHORT_MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const FULL_MONTHS = [
+  'Enero',
+  'Febrero',
+  'Marzo',
+  'Abril',
+  'Mayo',
+  'Junio',
+  'Julio',
+  'Agosto',
+  'Septiembre',
+  'Octubre',
+  'Noviembre',
+  'Diciembre',
+];
+const DAY_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+
+export function HistorialScreen({ store }) {
+  const { state, baseGoalMl, effectiveGoalMl, streakDays } = store;
+
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const todayWeekdayIdx = (today.getDay() + 6) % 7;
+
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - todayWeekdayIdx);
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+
+  const weekRangeText =
+    monday.getMonth() === sunday.getMonth()
+      ? `Semana del ${monday.getDate()} al ${sunday.getDate()} de ${SHORT_MONTHS[monday.getMonth()]}`
+      : `Semana del ${monday.getDate()} ${SHORT_MONTHS[monday.getMonth()]} al ${sunday.getDate()} ${SHORT_MONTHS[sunday.getMonth()]}`;
+
+  const weekValues = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    return state.dailyIntakeByDate[formatDateKey(d)] || 0;
+  });
+
+  let elapsedDays = 0;
+  let totalWeekMl = 0;
+  let metWeekDays = 0;
+  for (let i = 0; i <= todayWeekdayIdx; i++) {
+    elapsedDays++;
+    totalWeekMl += weekValues[i];
+    const target = i === todayWeekdayIdx ? effectiveGoalMl : baseGoalMl;
+    if (weekValues[i] >= target) metWeekDays++;
+  }
+  const avgDailyMl = elapsedDays > 0 ? Math.round(totalWeekMl / elapsedDays) : 0;
+
+  const maxBarRef = Math.max(Math.round(baseGoalMl * 1.15), ...weekValues);
+  const goalLiters = (baseGoalMl / 1000).toFixed(1);
+
+  const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+  const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+  const leadingBlanks = (firstOfMonth.getDay() + 6) % 7;
+
+  let monthDaysInGoal = 0;
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dt = new Date(today.getFullYear(), today.getMonth(), d);
+    const ml = state.dailyIntakeByDate[formatDateKey(dt)] || 0;
+    const target = d === today.getDate() ? effectiveGoalMl : baseGoalMl;
+    if (ml >= target) monthDaysInGoal++;
+  }
+
+  return (
+    <>
+      <header className="flex items-center justify-between gap-gutter-md">
+        <div className="flex flex-col gap-0.5">
+          <h1 className="font-pixel text-[19px] text-on-surface text-balance">
+            Tu progreso
+          </h1>
+          <p className="font-body text-body-sm text-on-surface-variant tabular-nums">
+            {weekRangeText}
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <ThemeToggleButton isDark={state.isDarkMode} onToggle={store.toggleTheme} />
+          <StreakBadge days={streakDays} />
+        </div>
+      </header>
+
+      <main className="flex flex-col gap-gutter-xl">
+        {/* Métricas resumen */}
+        <section aria-label="Resumen semanal" className="grid grid-cols-2 gap-gutter-md items-stretch">
+          <article className="h-full mc-panel p-3.5 flex flex-col justify-between gap-2">
+            <span className="font-body text-body-sm text-on-surface-variant">Promedio diario</span>
+            <span className="font-pixel text-[14px] text-primary tabular-nums">
+              {avgDailyMl.toLocaleString('en-US')} ml
+            </span>
+          </article>
+
+          <article className="h-full mc-panel p-3.5 flex flex-col justify-between gap-2">
+            <span className="font-body text-body-sm text-on-surface-variant">Metas cumplidas</span>
+            <span className="font-pixel text-[14px] text-secondary tabular-nums">
+              {metWeekDays} / 7 días
+            </span>
+          </article>
+        </section>
+
+        {/* Gráfico de barras semanal estilo bloques */}
+        <section aria-label="Consumo de la semana" className="mc-panel p-5 flex flex-col gap-gutter-lg">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-pixel text-[13px] text-on-surface">Consumo semanal</h2>
+            <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+              Meta: {goalLiters} L
+            </span>
+          </div>
+
+          <div className="relative pt-4">
+            <div className="w-full border-t-2 border-dashed border-secondary/50 mb-2 flex justify-end">
+              <span className="font-pixel text-[10px] text-secondary -mt-5 bg-surface-container px-1.5 tabular-nums">
+                {goalLiters} L
+              </span>
+            </div>
+
+            <div className="grid grid-cols-7 gap-2 items-end h-36 pt-2">
+              {weekValues.map((ml, i) => {
+                const isToday = i === todayWeekdayIdx;
+                const isFuture = i > todayWeekdayIdx;
+                const target = isToday ? effectiveGoalMl : baseGoalMl;
+                const isMet = !isFuture && ml >= target;
+
+                const pctHeight = isFuture
+                  ? 12
+                  : Math.max(10, Math.min(100, Math.round((ml / maxBarRef) * 100)));
+
+                let barClass = 'bg-surface-container-highest border-2 border-outline-variant';
+                if (isFuture) {
+                  barClass = 'bg-surface-container-high border-2 border-outline-variant';
+                } else if (isMet) {
+                  barClass = 'bg-primary-container border-2 border-primary';
+                } else if (isToday) {
+                  barClass = 'bg-secondary/75 border-2 border-secondary';
+                }
+
+                return (
+                  <div key={DAY_LABELS[i]} className="flex flex-col items-center gap-2 h-full justify-end">
+                    <div
+                      className={`w-full max-w-6 transition-all duration-300 ${barClass}`}
+                      style={{ height: `${pctHeight}%` }}
+                      title={`${DAY_LABELS[i]}: ${(ml / 1000).toFixed(1)} L`}
+                    />
+                    <span
+                      className={`font-pixel text-[11px] ${
+                        isToday
+                          ? 'text-primary'
+                          : isFuture
+                          ? 'text-outline'
+                          : 'text-on-surface-variant'
+                      }`}
+                    >
+                      {DAY_LABELS[i]}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* Mapa de calor mensual estilo slots de inventario Minecraft */}
+        <section aria-label="Mapa de calor mensual" className="mc-panel p-5 flex flex-col gap-gutter-lg">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-pixel text-[13px] text-on-surface">
+              {FULL_MONTHS[today.getMonth()]} {today.getFullYear()}
+            </h2>
+            <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+              {monthDaysInGoal} días en meta
+            </span>
+          </div>
+
+          <div className="grid grid-cols-7 gap-1.5 text-center">
+            {DAY_LABELS.map((lbl) => (
+              <span key={lbl} className="font-pixel text-[10px] text-outline">
+                {lbl}
+              </span>
+            ))}
+
+            {Array.from({ length: leadingBlanks }).map((_, idx) => (
+              <div key={`blank-${idx}`} className="h-8" />
+            ))}
+
+            {Array.from({ length: daysInMonth }, (_, idx) => {
+              const dayNum = idx + 1;
+              const dt = new Date(today.getFullYear(), today.getMonth(), dayNum);
+              const isToday = dayNum === today.getDate();
+              const isFuture = dayNum > today.getDate();
+              const ml = state.dailyIntakeByDate[formatDateKey(dt)] || 0;
+              const target = isToday ? effectiveGoalMl : baseGoalMl;
+              const ratio = target > 0 ? ml / target : 0;
+
+              let cellClass =
+                'bg-surface-container-high text-on-surface-variant border-2 border-outline-variant';
+              if (isToday && ratio < 1) {
+                cellClass =
+                  'bg-secondary-container text-on-secondary-container border-2 border-secondary';
+              } else if (isFuture) {
+                cellClass =
+                  'bg-surface-container-lowest text-outline border-2 border-surface-container-high';
+              } else if (ratio >= 1) {
+                cellClass =
+                  'bg-primary-container text-on-primary-container border-2 border-primary';
+              } else if (ratio >= 0.5) {
+                cellClass =
+                  'bg-surface-container-highest text-primary border-2 border-primary/55';
+              }
+
+              return (
+                <div
+                  key={dayNum}
+                  title={`${dayNum}: ${ml} ml`}
+                  className={`h-8 flex items-center justify-center font-mono text-mono-sm tabular-nums ${cellClass}`}
+                >
+                  {dayNum}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Leyenda */}
+          <div className="flex items-center justify-between pt-1">
+            <div className="flex items-center gap-1.5">
+              <span className="w-3 h-3 bg-surface-container-high border border-outline-variant inline-block" />
+              <span className="font-body text-body-sm text-on-surface-variant">&lt; 50%</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="w-3 h-3 bg-surface-container-highest border border-primary/55 inline-block" />
+              <span className="font-body text-body-sm text-on-surface-variant">50–99%</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="w-3 h-3 bg-primary-container border border-primary inline-block" />
+              <span className="font-body text-body-sm text-on-surface-variant">Meta 100%</span>
+            </div>
+          </div>
+        </section>
+      </main>
+    </>
+  );
+}

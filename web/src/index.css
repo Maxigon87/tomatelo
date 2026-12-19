@@ -1,0 +1,226 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+.pixel-art {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Paneles y botones biselados estilo Minecraft con paleta Axo Stitch */
+.mc-panel {
+  background-color: #1C2025;
+  border: 2.5px solid #0A0E13;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.14),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.55),
+    0 4px 0 rgba(0, 0, 0, 0.65);
+}
+
+.mc-panel-low {
+  background-color: #181C21;
+  border: 2.5px solid #0A0E13;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.11),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.55),
+    0 4px 0 rgba(0, 0, 0, 0.65);
+}
+
+.mc-panel-cyan {
+  background-color: #1C2025;
+  border: 2.5px solid #0A0E13;
+  box-shadow:
+    inset 2px 2px 0 rgba(138, 235, 255, 0.45),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.55),
+    0 4px 0 rgba(0, 0, 0, 0.65);
+}
+
+.mc-btn {
+  position: relative;
+  background-color: #262A30;
+  border: 2px solid #0A0E13;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.16),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.55),
+    0 3px 0 #05070A;
+  transition: transform 70ms steps(2), box-shadow 70ms steps(2), background-color 120ms ease;
+}
+
+.mc-btn:hover:not(:disabled) {
+  background-color: #31353B;
+}
+
+.mc-btn:active:not(:disabled) {
+  transform: translateY(2.5px);
+  box-shadow:
+    inset 2px 2px 0 rgba(0, 0, 0, 0.55),
+    inset -2px -2px 0 rgba(255, 255, 255, 0.12);
+}
+
+.mc-btn-primary {
+  background-color: #22D3EE;
+  color: #00363E;
+  border: 2px solid #8AEBFF;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.35),
+    inset -2px -2px 0 rgba(0, 54, 62, 0.45),
+    0 3px 0 #05070A;
+}
+
+.mc-btn-primary:hover:not(:disabled) {
+  background-color: #38E0F8;
+}
+
+.mc-input {
+  background-color: #0A0E13;
+  border: 2px solid #3C494C;
+  border-radius: 0;
+  box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.6);
+}
+
+.mc-input:focus {
+  border-color: #8AEBFF;
+  outline: none;
+}
+
+.mc-hotbar {
+  background-color: #262A30;
+  border: 3px solid #0A0E13;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.14),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.6),
+    0 5px 0 rgba(0, 0, 0, 0.75);
+}
+
+@keyframes axoPixelBob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-3px); }
+}
+
+.axo-bob {
+  animation: axoPixelBob 1.4s steps(2, end) infinite;
+}
+
+@keyframes screenEnterRight {
+  0% {
+    opacity: 0;
+    transform: translateX(22px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes screenEnterLeft {
+  0% {
+    opacity: 0;
+    transform: translateX(-22px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.screen-anim-right {
+  animation: screenEnterRight 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.screen-anim-left {
+  animation: screenEnterLeft 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Modo claro suave cuando html no tiene .dark */
+html:not(.dark) body {
+  background-color: #eaf7fc;
+  color: #0f172a;
+}
+
+html:not(.dark) .text-on-surface {
+  color: #0f172a !important;
+}
+
+html:not(.dark) .text-on-surface-variant {
+  color: #475569 !important;
+}
+
+html:not(.dark) .text-primary {
+  color: #0284c7 !important;
+}
+
+html:not(.dark) .text-secondary {
+  color: #6d28d9 !important;
+}
+
+html:not(.dark) .text-surface-container-highest {
+  color: #cbd5e1 !important;
+}
+
+html:not(.dark) .bg-surface-container-high {
+  background-color: #e2e8f0 !important;
+}
+
+html:not(.dark) .bg-surface-container-lowest,
+html:not(.dark) .bg-surface-container-low {
+  background-color: #f1f5f9 !important;
+}
+
+html:not(.dark) .mc-panel,
+html:not(.dark) .mc-panel-low,
+html:not(.dark) .mc-panel-cyan {
+  background-color: #ffffff;
+  border-color: #94a3b8;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.9),
+    inset -2px -2px 0 rgba(148, 163, 184, 0.35),
+    0 4px 0 rgba(15, 23, 42, 0.14);
+}
+
+html:not(.dark) .mc-btn:not(.mc-btn-primary) {
+  background-color: #f1f5f9;
+  color: #0f172a;
+  border-color: #94a3b8;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.95),
+    inset -2px -2px 0 rgba(148, 163, 184, 0.35),
+    0 3px 0 rgba(15, 23, 42, 0.16);
+}
+
+html:not(.dark) .mc-hotbar {
+  background-color: #e2e8f0;
+  border-color: #64748b;
+  box-shadow: 0 4px 0 rgba(15, 23, 42, 0.18);
+}
+
+html:not(.dark) .mc-input {
+  background-color: #f8fafc;
+  color: #0f172a;
+  border-color: #94a3b8;
+}
+
+/* Remove number input arrows */
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
+}
+input[type='time']::-webkit-calendar-picker-indicator {
+  filter: invert(0.8);
+  cursor: pointer;
+}

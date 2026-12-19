@@ -1,102 +1,99 @@
-import 'dart:io';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:tomatelo/firebase_options.dart';
+import 'package:tomatelo/screens/axo_shell_screen.dart';
+import 'package:tomatelo/services/axo_store.dart';
 import 'package:tomatelo/services/notification_service.dart';
-import 'package:tomatelo/services/storage_service.dart';
-import 'package:tomatelo/theme/app_theme.dart';
-import 'package:tomatelo/screens/home_screen.dart';
-import 'package:tomatelo/screens/inicio_screen.dart';
-import 'package:tomatelo/screens/setup_screen.dart';
-import 'firebase_options.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-
-import 'package:home_widget/home_widget.dart';
-
+import 'package:tomatelo/theme/axo_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+      systemNavigationBarColor: AxoColors.background,
+      systemNavigationBarIconBrightness: Brightness.light,
+    ),
+  );
+
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
   } catch (e) {
-    debugPrint('Firebase initializeApp error: $e');
-  }
-
-  if (!kIsWeb && Platform.isIOS) {
-    try {
-      await HomeWidget.setAppGroupId('HomeWidgetPreferences');
-    } catch (e) {
-      debugPrint('HomeWidget error: $e');
-    }
+    debugPrint('Firebase init skipped or offline: $e');
   }
 
   try {
     await NotificationService.instance.initialize();
   } catch (e) {
-    debugPrint('Schedule reminder error: $e');
+    debugPrint('NotificationService init skipped: $e');
   }
 
-  final storageService = StorageService();
+  final store = AxoStore();
+  await store.load();
 
-  final currentUser = FirebaseAuth.instance.currentUser;
-  if (currentUser != null) {
-    await storageService.syncFromFirestore().timeout(
-      const Duration(seconds: 4),
-      onTimeout: () => debugPrint('Sync from Firestore timed out on startup'),
-    );
-  }
-
-  final savedThemeModeStr = await storageService.getThemeMode();
-  themeModeNotifier.value =
-      (savedThemeModeStr == 'light') ? ThemeMode.light : ThemeMode.dark;
-
-  final userData = await storageService.getUserData();
-  final dailyGoal = await storageService.getDailyGoal();
-
-  final needsSetup = userData == null || userData.weight <= 0 || userData.height <= 0 || dailyGoal == 0;
-
-  if (!needsSetup) {
-    try {
-      await NotificationService.instance.scheduleHydrationReminder(
-        minutes: userData.reminderMinutes,
-      );
-    } catch (e) {
-      debugPrint('Schedule reminder error: $e');
-    }
-  }
-
-  runApp(TomateloApp(showSetupScreen: needsSetup));
+  runApp(TomateloApp(store: store));
 }
 
 class TomateloApp extends StatelessWidget {
-  final bool showSetupScreen;
+  final AxoStore store;
 
-  const TomateloApp({super.key, required this.showSetupScreen});
+  const TomateloApp({super.key, required this.store});
 
   @override
   Widget build(BuildContext context) {
-    final currentUser = FirebaseAuth.instance.currentUser;
-    Widget initialScreen;
-    if (currentUser == null) {
-      initialScreen = const InicioScreen();
-    } else if (showSetupScreen) {
-      initialScreen = const SetupScreen();
-    } else {
-      initialScreen = const HomeScreen();
-    }
-
-    return ValueListenableBuilder<ThemeMode>(
-      valueListenable: themeModeNotifier,
-      builder: (context, currentMode, _) {
+    final baseDark = ThemeData.dark(useMaterial3: true);
+    final baseLight = ThemeData.light(useMaterial3: true);
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
         return MaterialApp(
-          title: 'Tomatelo',
+          title: 'Axo Hidratación',
           debugShowCheckedModeBanner: false,
-          themeMode: currentMode,
-          theme: AppTheme.lightTheme(),
-          darkTheme: AppTheme.darkTheme(),
-          home: initialScreen,
+          themeMode: store.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+          theme: baseLight.copyWith(
+            scaffoldBackgroundColor: const Color(0xFFEAF7FC),
+            colorScheme: const ColorScheme.light(
+              surface: Color(0xFFEAF7FC),
+              primary: Color(0xFF0891B2),
+              onPrimary: Colors.white,
+              primaryContainer: Color(0xFF22D3EE),
+              onPrimaryContainer: Color(0xFF00363E),
+              secondary: Color(0xFF6D28D9),
+              onSecondary: Colors.white,
+              secondaryContainer: Color(0xFFEDE9FE),
+              onSecondaryContainer: Color(0xFF381385),
+              onSurface: Color(0xFF0F172A),
+              onSurfaceVariant: Color(0xFF475569),
+            ),
+            textTheme: GoogleFonts.plusJakartaSansTextTheme(baseLight.textTheme),
+          ),
+          darkTheme: baseDark.copyWith(
+            scaffoldBackgroundColor: AxoColors.background,
+            colorScheme: const ColorScheme.dark(
+              surface: AxoColors.surface,
+              primary: AxoColors.primary,
+              onPrimary: AxoColors.onPrimary,
+              primaryContainer: AxoColors.primaryContainer,
+              onPrimaryContainer: AxoColors.onPrimaryContainer,
+              secondary: AxoColors.secondary,
+              onSecondary: AxoColors.onSecondary,
+              secondaryContainer: AxoColors.secondaryContainer,
+              onSecondaryContainer: AxoColors.onSecondaryContainer,
+              tertiary: AxoColors.tertiary,
+              onSurface: AxoColors.onSurface,
+              onSurfaceVariant: AxoColors.onSurfaceVariant,
+              outline: AxoColors.outline,
+              outlineVariant: AxoColors.outlineVariant,
+            ),
+            textTheme: GoogleFonts.plusJakartaSansTextTheme(baseDark.textTheme),
+          ),
+          home: AxoShellScreen(store: store),
         );
       },
     );

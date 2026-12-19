@@ -38,6 +38,8 @@ export async function syncReminderSettingsToFirestore({
   wakeTime,
   sleepTime,
   reminderFrequency,
+  petName,
+  petType,
   token,
 }) {
   if (!email) return;
@@ -48,6 +50,8 @@ export async function syncReminderSettingsToFirestore({
     wakeTime: wakeTime || '07:30',
     sleepTime: sleepTime || '23:00',
     reminderFrequency: reminderFrequency || 'Cada 2 h',
+    petName: petName || 'Axo',
+    petType: petType || 'droplet',
     timezone: getBrowserTimezone(),
     updatedAt: serverTimestamp(),
   };
@@ -75,6 +79,8 @@ export async function enableWebPushAndSave({
   wakeTime,
   sleepTime,
   reminderFrequency,
+  petName,
+  petType,
 }) {
   const env = getPushEnvironment();
   if (!env.supported) {
@@ -135,6 +141,8 @@ export async function enableWebPushAndSave({
       wakeTime,
       sleepTime,
       reminderFrequency,
+      petName,
+      petType,
       token: fcmToken,
     });
 

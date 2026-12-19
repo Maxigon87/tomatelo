@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { StreakBadge, ThemeToggleButton } from '../components/CommonUI';
 import { formatDateKey } from '../hooks/useAxoStore';
 
@@ -23,6 +24,26 @@ export function HistorialScreen({ store }) {
 
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const [barsReady, setBarsReady] = useState(false);
+  const [revealedDay, setRevealedDay] = useState(0);
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => setBarsReady(true));
+    const maxDay = today.getDate();
+    const timer = setInterval(() => {
+      setRevealedDay((prev) => {
+        if (prev >= maxDay) {
+          clearInterval(timer);
+          return prev;
+        }
+        return prev + 1;
+      });
+    }, 22);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearInterval(timer);
+    };
+  }, []);
   const todayWeekdayIdx = (today.getDay() + 6) % 7;
 
   const monday = new Date(today);
@@ -48,7 +69,7 @@ export function HistorialScreen({ store }) {
     elapsedDays++;
     totalWeekMl += weekValues[i];
     const target = i === todayWeekdayIdx ? effectiveGoalMl : baseGoalMl;
-    if (weekValues[i] >= target) metWeekDays++;
+    if (weekValues[i] >= Math.round(target * 0.8)) metWeekDays++;
   }
   const avgDailyMl = elapsedDays > 0 ? Math.round(totalWeekMl / elapsedDays) : 0;
 
@@ -64,7 +85,7 @@ export function HistorialScreen({ store }) {
     const dt = new Date(today.getFullYear(), today.getMonth(), d);
     const ml = state.dailyIntakeByDate[formatDateKey(dt)] || 0;
     const target = d === today.getDate() ? effectiveGoalMl : baseGoalMl;
-    if (ml >= target) monthDaysInGoal++;
+    if (ml >= Math.round(target * 0.8)) monthDaysInGoal++;
   }
 
   return (
@@ -79,7 +100,7 @@ export function HistorialScreen({ store }) {
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <ThemeToggleButton isDark={state.isDarkMode} onToggle={store.toggleTheme} />
+          <ThemeToggleButton isDark={store.effectiveIsDarkMode} onToggle={store.toggleTheme} />
           <StreakBadge days={streakDays} />
         </div>
       </header>
@@ -123,7 +144,7 @@ export function HistorialScreen({ store }) {
                 const isToday = i === todayWeekdayIdx;
                 const isFuture = i > todayWeekdayIdx;
                 const target = isToday ? effectiveGoalMl : baseGoalMl;
-                const isMet = !isFuture && ml >= target;
+                const isMet = !isFuture && ml >= Math.round(target * 0.8);
 
                 const pctHeight = isFuture
                   ? 12
@@ -141,8 +162,8 @@ export function HistorialScreen({ store }) {
                 return (
                   <div key={DAY_LABELS[i]} className="flex flex-col items-center gap-2 h-full justify-end">
                     <div
-                      className={`w-full max-w-6 transition-all duration-300 ${barClass}`}
-                      style={{ height: `${pctHeight}%` }}
+                      className={`w-full max-w-6 transition-all duration-500 ease-out ${barClass}`}
+                      style={{ height: barsReady ? `${pctHeight}%` : '4%' }}
                       title={`${DAY_LABELS[i]}: ${(ml / 1000).toFixed(1)} L`}
                     />
                     <span
@@ -194,15 +215,16 @@ export function HistorialScreen({ store }) {
               const target = isToday ? effectiveGoalMl : baseGoalMl;
               const ratio = target > 0 ? ml / target : 0;
 
+              const isRevealed = dayNum <= revealedDay;
               let cellClass =
                 'bg-surface-container-high text-on-surface-variant border-2 border-outline-variant';
-              if (isToday && ratio < 1) {
-                cellClass =
-                  'bg-secondary-container text-on-secondary-container border-2 border-secondary';
-              } else if (isFuture) {
+              if (isFuture || !isRevealed) {
                 cellClass =
                   'bg-surface-container-lowest text-outline border-2 border-surface-container-high';
-              } else if (ratio >= 1) {
+              } else if (isToday && ratio < 0.8) {
+                cellClass =
+                  'bg-secondary-container text-on-secondary-container border-2 border-secondary';
+              } else if (ratio >= 0.8) {
                 cellClass =
                   'bg-primary-container text-on-primary-container border-2 border-primary';
               } else if (ratio >= 0.5) {
@@ -230,11 +252,11 @@ export function HistorialScreen({ store }) {
             </div>
             <div className="flex items-center gap-1.5">
               <span className="w-3 h-3 bg-surface-container-highest border border-primary/55 inline-block" />
-              <span className="font-body text-body-sm text-on-surface-variant">50–99%</span>
+              <span className="font-body text-body-sm text-on-surface-variant">50–79%</span>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="w-3 h-3 bg-primary-container border border-primary inline-block" />
-              <span className="font-body text-body-sm text-on-surface-variant">Meta 100%</span>
+              <span className="font-body text-body-sm text-on-surface-variant">80%+ (Meta)</span>
             </div>
           </div>
         </section>

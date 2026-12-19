@@ -11,6 +11,7 @@ import 'package:tomatelo/screens/axo_water_calc_screen.dart';
 import 'package:tomatelo/services/axo_store.dart';
 import 'package:tomatelo/theme/axo_theme.dart';
 import 'package:tomatelo/widgets/axo_common_widgets.dart';
+import 'package:tomatelo/widgets/pixel_water_bubbles.dart';
 
 enum _SettingsPage { menu, pets, waterCalc, reminders, profile }
 
@@ -116,6 +117,9 @@ class _AxoShellScreenState extends State<AxoShellScreen> {
           body: SafeArea(
             child: Stack(
               children: [
+                const Positioned.fill(
+                  child: PixelWaterBubblesBackground(),
+                ),
                 Positioned.fill(
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 300),

@@ -43,7 +43,7 @@ void main() {
     expect(find.text('¡Hola, Sofía!'), findsOneWidget);
     await tester.tap(find.text('+250 ml'));
     await tester.pump(const Duration(milliseconds: 700));
-    expect(store.currentMl, 1750);
+    expect(store.currentMl, 250);
 
     await tester.tap(find.text('Historial'));
     await tester.pump(const Duration(milliseconds: 450));
@@ -62,6 +62,10 @@ void main() {
     expect(find.text('Elige y personaliza tu único pet activo'), findsOneWidget);
 
     await tester.tap(find.text('Gato'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(store.petType, 'droplet'); // Aún no guardado
+    await tester.ensureVisible(find.text('GUARDAR CAMBIOS'));
+    await tester.tap(find.text('GUARDAR CAMBIOS'));
     await tester.pump(const Duration(milliseconds: 200));
     expect(store.petType, 'cat');
   });

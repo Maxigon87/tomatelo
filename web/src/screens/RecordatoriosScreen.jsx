@@ -26,6 +26,8 @@ export function RecordatoriosScreen({ store, onBack }) {
         wakeTime: state.wakeTime,
         sleepTime: state.sleepTime,
         reminderFrequency: state.reminderFrequency,
+        petName: store.petDisplayName,
+        petType: state.petType,
       });
       setPushStatusMsg(res.message);
     } else {
@@ -46,6 +48,8 @@ export function RecordatoriosScreen({ store, onBack }) {
       syncReminderSettingsToFirestore({
         email: accountEmail,
         remindersEnabled: true,
+        petName: store.petDisplayName,
+        petType: state.petType,
         ...merged,
       }).catch(() => {});
     }

@@ -59,12 +59,31 @@ function isWithinActiveRange(nowMin, wakeMin, sleepMin) {
   return nowMin >= wakeMin || nowMin <= sleepMin;
 }
 
-const REMINDER_MESSAGES = [
-  '¡Hora de tomar un vaso de agua! 💧',
-  'Tu mascota pixel te recuerda hidratarte.',
-  'Mini pausa: un sorbito y seguimos sumando.',
-  '¡Mantén tu racha viva! Toma un poco de agua.',
-];
+function buildReminderMessages(petName) {
+  const name = petName || 'Axo';
+  return [
+    {
+      title: `${name} tiene sed 👾`,
+      body: 'Un vasito de agua y seguimos cuidando la racha.',
+    },
+    {
+      title: 'Pausa rápida 💧',
+      body: `Estirá un segundo y sumá un sorbo para ${name}.`,
+    },
+    {
+      title: '¡Cuidá tu racha! 🔥',
+      body: 'Un vaso ahora te acerca al 80% de hoy.',
+    },
+    {
+      title: `Recordatorio de ${name} ✨`,
+      body: 'Tu cuerpo te lo va a agradecer. ¡Tomá agua!',
+    },
+    {
+      title: '¡Hora de recargar! 🚰',
+      body: 'Un toque en la app y sumás +250 ml.',
+    },
+  ];
+}
 
 exports.sendHydrationWebPushReminders = onSchedule(
   {
@@ -113,15 +132,15 @@ exports.sendHydrationWebPushReminders = onSchedule(
         continue;
       }
 
-      const messageText =
-        REMINDER_MESSAGES[Math.floor(Math.random() * REMINDER_MESSAGES.length)];
+      const messages = buildReminderMessages(data.petName);
+      const chosen = messages[Math.floor(Math.random() * messages.length)];
 
       try {
         await admin.messaging().send({
           token,
           notification: {
-            title: 'Axo Hidratación',
-            body: messageText,
+            title: chosen.title,
+            body: chosen.body,
           },
           data: {
             url: '/',
@@ -131,8 +150,10 @@ exports.sendHydrationWebPushReminders = onSchedule(
               Urgency: 'high',
             },
             notification: {
-              title: 'Axo Hidratación',
-              body: messageText,
+              title: chosen.title,
+              body: chosen.body,
+              icon: '/icons/Icon-192.png',
+              badge: '/icons/Icon-192.png',
               tag: 'axo-hydration-reminder',
               renotify: true,
             },

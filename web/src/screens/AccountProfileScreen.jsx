@@ -1,14 +1,17 @@
 import { useState } from 'react';
 
 export function AccountProfileScreen({ store, onBack }) {
-  const { state, accountEmail, updateField, changePassword, signOut } = store;
+  const { state, accountEmail, updateField, recoverPassword, signOut } = store;
 
   const [nameInput, setNameInput] = useState(state.userName || '');
   const [nameFeedback, setNameFeedback] = useState(null);
+  const [recoverFeedback, setRecoverFeedback] = useState(null);
+  const [sendingRecover, setSendingRecover] = useState(false);
 
-  const [newPass, setNewPass] = useState('');
-  const [confirmPass, setConfirmPass] = useState('');
-  const [passFeedback, setPassFeedback] = useState(null);
+  const [themeAuto, setThemeAuto] = useState(Boolean(state.themeAutoMode));
+  const [darkStart, setDarkStart] = useState(state.darkStartTime || '20:00');
+  const [darkEnd, setDarkEnd] = useState(state.darkEndTime || '07:00');
+  const [themeSaved, setThemeSaved] = useState(false);
 
   const handleSaveName = (e) => {
     e.preventDefault();
@@ -21,24 +24,12 @@ export function AccountProfileScreen({ store, onBack }) {
     setNameFeedback({ ok: true, text: 'Nombre actualizado.' });
   };
 
-  const handleSavePassword = (e) => {
-    e.preventDefault();
-    if (newPass.length < 6) {
-      setPassFeedback({ ok: false, text: 'Mínimo 6 caracteres.' });
-      return;
-    }
-    if (newPass !== confirmPass) {
-      setPassFeedback({ ok: false, text: 'Las contraseñas no coinciden.' });
-      return;
-    }
-    const err = changePassword(newPass);
-    if (err) {
-      setPassFeedback({ ok: false, text: err });
-    } else {
-      setPassFeedback({ ok: true, text: 'Contraseña actualizada.' });
-      setNewPass('');
-      setConfirmPass('');
-    }
+  const handleSendRecover = async () => {
+    setSendingRecover(true);
+    setRecoverFeedback(null);
+    const res = await recoverPassword(accountEmail);
+    setSendingRecover(false);
+    setRecoverFeedback(res);
   };
 
   return (
@@ -75,9 +66,8 @@ export function AccountProfileScreen({ store, onBack }) {
           />
           {nameFeedback && (
             <span
-              className={`font-body text-body-sm ${
-                nameFeedback.ok ? 'text-success' : 'text-error'
-              }`}
+              className={`font-body text-body-sm ${nameFeedback.ok ? 'text-success' : 'text-error'
+                }`}
             >
               {nameFeedback.text}
             </span>
@@ -90,46 +80,120 @@ export function AccountProfileScreen({ store, onBack }) {
           </button>
         </form>
 
-        {/* Cambiar contraseña */}
-        <form onSubmit={handleSavePassword} className="mc-panel p-5 flex flex-col gap-3">
+        {/* Modo oscuro: Automático o Manual */}
+        <div className="mc-panel p-5 flex flex-col gap-3">
           <div className="flex flex-col gap-0.5">
-            <h2 className="font-pixel text-[13px] text-on-surface">Cambiar contraseña</h2>
+            <h2 className="font-pixel text-[13px] text-on-surface">Modo oscuro</h2>
             <p className="font-body text-body-sm text-on-surface-variant">
-              Cuenta: {accountEmail}
+              {themeAuto
+                ? 'Automático según horario (el botón de Inicio dura hasta mañana)'
+                : 'Manual: solo cambia cuando tocas el botón'}
             </p>
           </div>
-          <input
-            type="password"
-            placeholder="Nueva contraseña"
-            value={newPass}
-            onChange={(e) => setNewPass(e.target.value)}
-            className="mc-input w-full px-3 py-2.5 font-mono text-body-md text-on-surface"
-          />
-          <input
-            type="password"
-            placeholder="Confirmar contraseña"
-            value={confirmPass}
-            onChange={(e) => setConfirmPass(e.target.value)}
-            className="mc-input w-full px-3 py-2.5 font-mono text-body-md text-on-surface"
-          />
-          {passFeedback && (
-            <span
-              className={`font-body text-body-sm ${
-                passFeedback.ok ? 'text-success' : 'text-error'
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setThemeAuto(false);
+                setThemeSaved(false);
+              }}
+              className={`mc-btn py-2 font-pixel text-[10px] ${
+                !themeAuto ? 'mc-btn-primary' : 'text-on-surface-variant'
               }`}
             >
-              {passFeedback.text}
+              Manual
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setThemeAuto(true);
+                setThemeSaved(false);
+              }}
+              className={`mc-btn py-2 font-pixel text-[10px] ${
+                themeAuto ? 'mc-btn-primary' : 'text-on-surface-variant'
+              }`}
+            >
+              Automático
+            </button>
+          </div>
+          {themeAuto && (
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <label className="flex flex-col gap-1">
+                <span className="font-body text-body-sm text-on-surface-variant">Desde</span>
+                <input
+                  type="time"
+                  value={darkStart}
+                  onChange={(e) => {
+                    setDarkStart(e.target.value);
+                    setThemeSaved(false);
+                  }}
+                  className="mc-input w-full px-2.5 py-2 font-mono text-mono-sm text-on-surface"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="font-body text-body-sm text-on-surface-variant">Hasta</span>
+                <input
+                  type="time"
+                  value={darkEnd}
+                  onChange={(e) => {
+                    setDarkEnd(e.target.value);
+                    setThemeSaved(false);
+                  }}
+                  className="mc-input w-full px-2.5 py-2 font-mono text-mono-sm text-on-surface"
+                />
+              </label>
+            </div>
+          )}
+          {themeSaved && (
+            <span className="font-body text-body-sm text-success">Horario guardado.</span>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              updateField({
+                themeAutoMode: themeAuto,
+                darkStartTime: darkStart,
+                darkEndTime: darkEnd,
+                themeOverrideDate: null,
+                themeOverrideDark: null,
+              });
+              setThemeSaved(true);
+            }}
+            className="mc-btn mc-btn-primary py-2.5 font-pixel text-[10px]"
+          >
+            GUARDAR APARIENCIA
+          </button>
+        </div>
+
+        {/* ¿Olvidaste tu contraseña? */}
+        <div className="mc-panel p-5 flex flex-col gap-3">
+          <div className="flex flex-col gap-0.5">
+            <h2 className="font-pixel text-[13px] text-on-surface">
+              ¿Olvidaste tu contraseña?
+            </h2>
+            <p className="font-body text-body-sm text-on-surface-variant">
+              Te enviaremos un enlace a {accountEmail} para cambiarla.
+            </p>
+          </div>
+          {recoverFeedback && (
+            <span
+              className={`font-body text-body-sm ${recoverFeedback.ok ? 'text-primary' : 'text-error'
+                }`}
+            >
+              {recoverFeedback.message}
             </span>
           )}
           <button
-            type="submit"
-            className="mc-btn py-2.5 font-pixel text-[11px] text-on-surface"
+            type="button"
+            disabled={sendingRecover}
+            onClick={handleSendRecover}
+            className="mc-btn py-2.5 font-pixel text-[10px] bg-secondary-container text-on-secondary-container"
           >
-            ACTUALIZAR CLAVE
+            {sendingRecover ? 'ENVIANDO CORREO...' : 'ENVIAR MAIL DE RECUPERACIÓN'}
           </button>
-        </form>
+        </div>
 
-        {/* Salir de la sesión */}
+        {/* Salir de la sesión (con paleta de la app, sin rojo) */}
         <div className="mc-panel-low p-5 flex flex-col gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <span className="material-symbols-outlined text-primary text-[20px]">
@@ -147,8 +211,7 @@ export function AccountProfileScreen({ store, onBack }) {
           <button
             type="button"
             onClick={signOut}
-            className="mc-btn py-2.5 font-pixel text-[11px] text-error"
-            style={{ backgroundColor: '#4C1D24' }}
+            className="mc-btn py-2.5 font-pixel text-[11px] text-secondary"
           >
             SALIR DE LA SESIÓN
           </button>
@@ -157,4 +220,3 @@ export function AccountProfileScreen({ store, onBack }) {
     </>
   );
 }
-

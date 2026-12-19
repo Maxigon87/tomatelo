@@ -9,7 +9,7 @@ import 'package:tomatelo/services/notification_service.dart';
 enum AxoAuthMode { unauthenticated, guest, account }
 
 class AxoStore extends ChangeNotifier {
-  static const String _storageKey = 'axo_hydration_state_v2';
+  static const String _storageKey = 'axo_hydration_cloud_v3';
   static const String _localAccountsKey = 'axo_local_accounts_v1';
 
   AxoAuthMode authMode = AxoAuthMode.unauthenticated;
@@ -34,6 +34,11 @@ class AxoStore extends ChangeNotifier {
   String sleepTime = '23:00';
   String reminderFrequency = 'Cada 2 h';
   bool isDarkMode = true;
+  bool themeAutoMode = false; // false = Manual, true = Automático por horario
+  String darkStartTime = '20:00';
+  String darkEndTime = '07:00';
+  String? themeOverrideDate;
+  bool? themeOverrideDark;
   bool hasCompletedOnboarding = false;
 
   // Configuración de mascota única personalizable
@@ -43,9 +48,39 @@ class AxoStore extends ChangeNotifier {
   String petSecondaryColor = '#CEBDFF'; // Para ropa secundaria / detalles
   String humanOutfit = 'hoodie'; // 'hoodie' | 'tee' | 'armor'
   String humanSkinColor = '#FFDDB5';
+  String humanGender = 'male'; // 'male' | 'female'
+  String humanHairColor = '#3B2F2F';
 
   bool _loaded = false;
   bool get isLoaded => _loaded;
+
+  bool get effectiveIsDarkMode {
+    if (!themeAutoMode) return isDarkMode;
+    if (themeOverrideDate == todayKey && themeOverrideDark != null) {
+      return themeOverrideDark!;
+    }
+    return _isNowInDarkSchedule();
+  }
+
+  bool _isNowInDarkSchedule() {
+    int parseMin(String hhmm, int fallback) {
+      final parts = hhmm.split(':');
+      if (parts.length != 2) return fallback;
+      final h = int.tryParse(parts[0]) ?? 0;
+      final m = int.tryParse(parts[1]) ?? 0;
+      return h * 60 + m;
+    }
+
+    final start = parseMin(darkStartTime, 20 * 60);
+    final end = parseMin(darkEndTime, 7 * 60);
+    final now = DateTime.now();
+    final nowMin = now.hour * 60 + now.minute;
+    if (start == end) return true;
+    if (start < end) {
+      return nowMin >= start && nowMin < end;
+    }
+    return nowMin >= start || nowMin < end;
+  }
 
   bool get isAuthenticated =>
       authMode == AxoAuthMode.account || (!kIsWeb && authMode == AxoAuthMode.guest);
@@ -98,13 +133,13 @@ class AxoStore extends ChangeNotifier {
     final goal = baseGoalMl;
     int count = 0;
     DateTime cursor = DateTime(now.year, now.month, now.day);
-    if ((dailyIntakeByDate[dateKey(cursor)] ?? 0) >= effectiveGoalMl) {
+    if ((dailyIntakeByDate[dateKey(cursor)] ?? 0) >= (effectiveGoalMl * 0.8).round()) {
       count++;
     }
     cursor = cursor.subtract(const Duration(days: 1));
     while (true) {
       final val = dailyIntakeByDate[dateKey(cursor)] ?? 0;
-      if (val >= goal) {
+      if (val >= (goal * 0.8).round()) {
         count++;
         cursor = cursor.subtract(const Duration(days: 1));
       } else {
@@ -135,12 +170,19 @@ class AxoStore extends ChangeNotifier {
       'sleepTime': sleepTime,
       'reminderFrequency': reminderFrequency,
       'isDarkMode': isDarkMode,
+      'themeAutoMode': themeAutoMode,
+      'darkStartTime': darkStartTime,
+      'darkEndTime': darkEndTime,
+      'themeOverrideDate': themeOverrideDate,
+      'themeOverrideDark': themeOverrideDark,
       'hasCompletedOnboarding': hasCompletedOnboarding,
       'petType': petType,
       'petPrimaryColor': petPrimaryColor,
       'petSecondaryColor': petSecondaryColor,
       'humanOutfit': humanOutfit,
       'humanSkinColor': humanSkinColor,
+      'humanGender': humanGender,
+      'humanHairColor': humanHairColor,
     };
   }
 
@@ -182,6 +224,11 @@ class AxoStore extends ChangeNotifier {
     sleepTime = (map['sleepTime'] as String?) ?? '23:00';
     reminderFrequency = (map['reminderFrequency'] as String?) ?? 'Cada 2 h';
     isDarkMode = (map['isDarkMode'] as bool?) ?? true;
+    themeAutoMode = (map['themeAutoMode'] as bool?) ?? false;
+    darkStartTime = (map['darkStartTime'] as String?) ?? '20:00';
+    darkEndTime = (map['darkEndTime'] as String?) ?? '07:00';
+    themeOverrideDate = map['themeOverrideDate'] as String?;
+    themeOverrideDark = map['themeOverrideDark'] as bool?;
     hasCompletedOnboarding = (map['hasCompletedOnboarding'] as bool?) ?? false;
 
     petType = (map['petType'] as String?) ?? 'droplet';
@@ -189,6 +236,8 @@ class AxoStore extends ChangeNotifier {
     petSecondaryColor = (map['petSecondaryColor'] as String?) ?? '#CEBDFF';
     humanOutfit = (map['humanOutfit'] as String?) ?? 'hoodie';
     humanSkinColor = (map['humanSkinColor'] as String?) ?? '#FFDDB5';
+    humanGender = (map['humanGender'] as String?) ?? 'male';
+    humanHairColor = (map['humanHairColor'] as String?) ?? '#3B2F2F';
   }
 
   Future<void> load({bool autoAuthenticateForTest = false}) async {
@@ -233,36 +282,9 @@ class AxoStore extends ChangeNotifier {
   }
 
   void _seedInitialDemoData() {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    // Cuenta nueva empieza limpia en 0; los datos reales se cargan desde la nube (Firestore)
     dailyIntakeByDate = {};
-
-    final samplePastOffsets = <int, int>{
-      1: 2500,
-      2: 2600,
-      3: 2500,
-      4: 2800,
-      5: 2500,
-      6: 2550,
-      7: 2500,
-      8: 1800,
-      9: 2500,
-      10: 2600,
-      11: 1200,
-      12: 2500,
-      13: 1950,
-      14: 2500,
-      15: 2500,
-      16: 1100,
-      17: 2500,
-      18: 2500,
-    };
-    for (final entry in samplePastOffsets.entries) {
-      final d = today.subtract(Duration(days: entry.key));
-      dailyIntakeByDate[dateKey(d)] = entry.value;
-    }
-    dailyIntakeByDate[todayKey] = 1500;
-    todayHistoryStack = [500, 500, 500];
+    todayHistoryStack = [];
   }
 
   Future<void> _persist() async {
@@ -299,8 +321,13 @@ class AxoStore extends ChangeNotifier {
           .get()
           .timeout(const Duration(seconds: 4));
       if (snap.exists && snap.data() != null) {
-        _applyMap(snap.data()!);
+        final cloudData = snap.data()!;
+        _applyMap(cloudData);
         authMode = AxoAuthMode.account;
+        // Si ya tiene datos guardados en la nube (peso/altura/meta), no volver a pedir onboarding
+        if (cloudData.containsKey('weightKg') || cloudData.containsKey('hasCompletedOnboarding')) {
+          hasCompletedOnboarding = true;
+        }
       }
     } catch (e) {
       debugPrint('Firestore pull skipped: $e');
@@ -518,7 +545,26 @@ class AxoStore extends ChangeNotifier {
   }
 
   Future<void> toggleTheme() async {
-    isDarkMode = !isDarkMode;
+    if (themeAutoMode) {
+      themeOverrideDate = todayKey;
+      themeOverrideDark = !effectiveIsDarkMode;
+    } else {
+      isDarkMode = !isDarkMode;
+    }
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> updateThemeSchedule({
+    required bool autoMode,
+    required String start,
+    required String end,
+  }) async {
+    themeAutoMode = autoMode;
+    darkStartTime = start;
+    darkEndTime = end;
+    themeOverrideDate = null;
+    themeOverrideDark = null;
     notifyListeners();
     await _persist();
   }
@@ -549,12 +595,16 @@ class AxoStore extends ChangeNotifier {
     String? secondaryColor,
     String? outfit,
     String? skinColor,
+    String? gender,
+    String? hairColor,
   }) async {
     if (type != null) petType = type;
     if (primaryColor != null) petPrimaryColor = primaryColor;
     if (secondaryColor != null) petSecondaryColor = secondaryColor;
     if (outfit != null) humanOutfit = outfit;
     if (skinColor != null) humanSkinColor = skinColor;
+    if (gender != null) humanGender = gender;
+    if (hairColor != null) humanHairColor = hairColor;
     notifyListeners();
     await _persist();
   }

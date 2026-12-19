@@ -4,7 +4,7 @@ import 'package:tomatelo/theme/axo_theme.dart';
 import 'package:tomatelo/widgets/axo_common_widgets.dart';
 import 'package:tomatelo/widgets/axo_pixel_sprite.dart';
 
-class AxoPetsScreen extends StatelessWidget {
+class AxoPetsScreen extends StatefulWidget {
   final AxoStore store;
   final VoidCallback onBack;
 
@@ -13,6 +13,20 @@ class AxoPetsScreen extends StatelessWidget {
     required this.store,
     required this.onBack,
   });
+
+  @override
+  State<AxoPetsScreen> createState() => _AxoPetsScreenState();
+}
+
+class _AxoPetsScreenState extends State<AxoPetsScreen> {
+  late String _petType;
+  late String _primaryColor;
+  late String _secondaryColor;
+  late String _outfit;
+  late String _skinColor;
+  late String _gender;
+  late String _hairColor;
+  bool _savedFeedback = false;
 
   static const _skinTones = [
     '#FFDDB5',
@@ -28,6 +42,85 @@ class AxoPetsScreen extends StatelessWidget {
     ('armor', 'Armadura'),
   ];
 
+  static const _hairColors = [
+    '#3B2F2F',
+    '#1C1917',
+    '#B45309',
+    '#F59E0B',
+    '#FB7185',
+    '#A855F7',
+    '#22D3EE',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    final s = widget.store;
+    _petType = s.petType;
+    _primaryColor = s.petPrimaryColor;
+    _secondaryColor = s.petSecondaryColor;
+    _outfit = s.humanOutfit;
+    _skinColor = s.humanSkinColor;
+    _gender = s.humanGender;
+    _hairColor = s.humanHairColor;
+  }
+
+  bool get _hasChanges {
+    final s = widget.store;
+    return _petType != s.petType ||
+        _primaryColor != s.petPrimaryColor ||
+        _secondaryColor != s.petSecondaryColor ||
+        _outfit != s.humanOutfit ||
+        _skinColor != s.humanSkinColor ||
+        _gender != s.humanGender ||
+        _hairColor != s.humanHairColor;
+  }
+
+  Future<void> _handleBack() async {
+    if (!_hasChanges) {
+      widget.onBack();
+      return;
+    }
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AxoColors.surfaceContainer,
+        title: Text('¿Salir sin guardar?', style: AxoColors.pixel(size: 14)),
+        content: Text(
+          'Tienes cambios sin guardar en tu Pet. Si sales ahora se perderán.',
+          style: AxoColors.jakarta(size: 13, color: AxoColors.onSurfaceVariant),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('Seguir editando', style: AxoColors.jakarta(size: 13, color: AxoColors.primary)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text('Descartar', style: AxoColors.jakarta(size: 13, color: AxoColors.secondary)),
+          ),
+        ],
+      ),
+    );
+    if (discard == true) {
+      widget.onBack();
+    }
+  }
+
+  Future<void> _save() async {
+    await widget.store.updatePet(
+      type: _petType,
+      primaryColor: _primaryColor,
+      secondaryColor: _secondaryColor,
+      outfit: _outfit,
+      skinColor: _skinColor,
+      gender: _gender,
+      hairColor: _hairColor,
+    );
+    if (!mounted) return;
+    setState(() => _savedFeedback = true);
+  }
+
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
@@ -41,7 +134,7 @@ class AxoPetsScreen extends StatelessWidget {
               Row(
                 children: [
                   McButton(
-                    onTap: onBack,
+                    onTap: _handleBack,
                     padding: const EdgeInsets.all(10),
                     child: const Icon(
                       Icons.arrow_back_rounded,
@@ -88,7 +181,7 @@ class AxoPetsScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Pet activo: ${store.petDisplayName}',
+                                'Vista previa',
                                 style: AxoColors.pixel(size: 13),
                               ),
                               const SizedBox(height: 2),
@@ -113,11 +206,13 @@ class AxoPetsScreen extends StatelessWidget {
                           ),
                           child: AxoPixelSprite(
                             mood: AxoMood.radiant,
-                            petType: store.petType,
-                            primaryHex: store.petPrimaryColor,
-                            secondaryHex: store.petSecondaryColor,
-                            humanOutfit: store.humanOutfit,
-                            humanSkinHex: store.humanSkinColor,
+                            petType: _petType,
+                            primaryHex: _primaryColor,
+                            secondaryHex: _secondaryColor,
+                            humanOutfit: _outfit,
+                            humanSkinHex: _skinColor,
+                            humanGender: _gender,
+                            humanHairHex: _hairColor,
                             size: 56,
                           ),
                         ),
@@ -138,12 +233,13 @@ class AxoPetsScreen extends StatelessWidget {
                       ),
                       itemBuilder: (context, idx) {
                         final item = kAxoPetCatalog[idx];
-                        final selected = store.petType == item.id;
+                        final selected = _petType == item.id;
                         return GestureDetector(
-                          onTap: () => store.updatePet(
-                            type: item.id,
-                            primaryColor: item.defaultHex,
-                          ),
+                          onTap: () => setState(() {
+                            _petType = item.id;
+                            _primaryColor = item.defaultHex;
+                            _savedFeedback = false;
+                          }),
                           child: Container(
                             padding: const EdgeInsets.all(4),
                             decoration: BoxDecoration(
@@ -165,11 +261,13 @@ class AxoPetsScreen extends StatelessWidget {
                                   mood: AxoMood.steady,
                                   petType: item.id,
                                   primaryHex: selected
-                                      ? store.petPrimaryColor
+                                      ? _primaryColor
                                       : item.defaultHex,
-                                  secondaryHex: store.petSecondaryColor,
-                                  humanOutfit: store.humanOutfit,
-                                  humanSkinHex: store.humanSkinColor,
+                                  secondaryHex: _secondaryColor,
+                                  humanOutfit: _outfit,
+                                  humanSkinHex: _skinColor,
+                                  humanGender: _gender,
+                                  humanHairHex: _hairColor,
                                   size: 34,
                                   animate: false,
                                 ),
@@ -196,7 +294,7 @@ class AxoPetsScreen extends StatelessWidget {
                     const SizedBox(height: 16),
 
                     Text(
-                      store.petType == 'human'
+                      _petType == 'human'
                           ? 'Color de ropa superior'
                           : 'Color principal',
                       style: AxoColors.jakarta(
@@ -208,13 +306,16 @@ class AxoPetsScreen extends StatelessWidget {
                     const SizedBox(height: 8),
                     _ColorSwatchRow(
                       colors: AxoColors.petColorHexPalette,
-                      selectedHex: store.petPrimaryColor,
-                      onSelect: (hex) => store.updatePet(primaryColor: hex),
+                      selectedHex: _primaryColor,
+                      onSelect: (hex) => setState(() {
+                        _primaryColor = hex;
+                        _savedFeedback = false;
+                      }),
                     ),
                     const SizedBox(height: 12),
 
                     Text(
-                      store.petType == 'human'
+                      _petType == 'human'
                           ? 'Color de pantalón / detalles'
                           : 'Color de detalles / accesorios',
                       style: AxoColors.jakarta(
@@ -226,11 +327,89 @@ class AxoPetsScreen extends StatelessWidget {
                     const SizedBox(height: 8),
                     _ColorSwatchRow(
                       colors: AxoColors.petColorHexPalette,
-                      selectedHex: store.petSecondaryColor,
-                      onSelect: (hex) => store.updatePet(secondaryColor: hex),
+                      selectedHex: _secondaryColor,
+                      onSelect: (hex) => setState(() {
+                        _secondaryColor = hex;
+                        _savedFeedback = false;
+                      }),
                     ),
 
-                    if (store.petType == 'human') ...[
+                    if (_petType == 'human') ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        'Género',
+                        style: AxoColors.jakarta(
+                          size: 12,
+                          weight: FontWeight.w600,
+                          color: AxoColors.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: McButton(
+                              selected: _gender == 'male',
+                              onTap: () => setState(() {
+                                _gender = 'male';
+                                _savedFeedback = false;
+                              }),
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Text(
+                                'Hombre',
+                                textAlign: TextAlign.center,
+                                style: AxoColors.pixel(
+                                  size: 10,
+                                  color: _gender == 'male'
+                                      ? AxoColors.onPrimaryContainer
+                                      : AxoColors.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: McButton(
+                              selected: _gender == 'female',
+                              onTap: () => setState(() {
+                                _gender = 'female';
+                                _savedFeedback = false;
+                              }),
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Text(
+                                'Mujer',
+                                textAlign: TextAlign.center,
+                                style: AxoColors.pixel(
+                                  size: 10,
+                                  color: _gender == 'female'
+                                      ? AxoColors.onPrimaryContainer
+                                      : AxoColors.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_gender == 'female') ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          'Color de pelo',
+                          style: AxoColors.jakarta(
+                            size: 12,
+                            weight: FontWeight.w600,
+                            color: AxoColors.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        _ColorSwatchRow(
+                          colors: _hairColors,
+                          selectedHex: _hairColor,
+                          onSelect: (hex) => setState(() {
+                            _hairColor = hex;
+                            _savedFeedback = false;
+                          }),
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       Text(
                         'Estilo de ropa',
@@ -243,13 +422,16 @@ class AxoPetsScreen extends StatelessWidget {
                       const SizedBox(height: 8),
                       Row(
                         children: _humanOutfits.map((entry) {
-                          final isSel = store.humanOutfit == entry.$1;
+                          final isSel = _outfit == entry.$1;
                           return Expanded(
                             child: Padding(
                               padding: const EdgeInsets.only(right: 6),
                               child: McButton(
                                 selected: isSel,
-                                onTap: () => store.updatePet(outfit: entry.$1),
+                                onTap: () => setState(() {
+                                  _outfit = entry.$1;
+                                  _savedFeedback = false;
+                                }),
                                 padding:
                                     const EdgeInsets.symmetric(vertical: 8),
                                 child: Text(
@@ -279,13 +461,40 @@ class AxoPetsScreen extends StatelessWidget {
                       const SizedBox(height: 8),
                       _ColorSwatchRow(
                         colors: _skinTones,
-                        selectedHex: store.humanSkinColor,
-                        onSelect: (hex) => store.updatePet(skinColor: hex),
+                        selectedHex: _skinColor,
+                        onSelect: (hex) => setState(() {
+                          _skinColor = hex;
+                          _savedFeedback = false;
+                        }),
                       ),
                     ],
                   ],
                 ),
               ),
+              if (_savedFeedback && !_hasChanges) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Cambios guardados en la nube.',
+                  textAlign: TextAlign.center,
+                  style: AxoColors.jakarta(size: 12, color: AxoColors.success),
+                ),
+              ],
+              if (_hasChanges) ...[
+                const SizedBox(height: 16),
+                McButton(
+                  selected: true,
+                  onTap: _save,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    'GUARDAR CAMBIOS',
+                    textAlign: TextAlign.center,
+                    style: AxoColors.pixel(
+                      size: 11,
+                      color: AxoColors.onPrimaryContainer,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -330,4 +539,3 @@ class _ColorSwatchRow extends StatelessWidget {
     );
   }
 }
-

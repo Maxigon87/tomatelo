@@ -55,7 +55,7 @@ class TomateloApp extends StatelessWidget {
         return MaterialApp(
           title: 'Axo Hidratación',
           debugShowCheckedModeBanner: false,
-          themeMode: store.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+          themeMode: store.effectiveIsDarkMode ? ThemeMode.dark : ThemeMode.light,
           theme: baseLight.copyWith(
             scaffoldBackgroundColor: const Color(0xFFEAF7FC),
             colorScheme: const ColorScheme.light(

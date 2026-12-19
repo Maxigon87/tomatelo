@@ -34,6 +34,9 @@ class AxoPixelSprite extends StatefulWidget {
   final String secondaryHex;
   final String humanOutfit;
   final String humanSkinHex;
+  final String humanGender;
+  final String humanHairHex;
+  final bool underwater;
   final double size;
   final bool animate;
 
@@ -45,6 +48,9 @@ class AxoPixelSprite extends StatefulWidget {
     this.secondaryHex = '#CEBDFF',
     this.humanOutfit = 'hoodie',
     this.humanSkinHex = '#FFDDB5',
+    this.humanGender = 'male',
+    this.humanHairHex = '#3B2F2F',
+    this.underwater = false,
     this.size = 80,
     this.animate = true,
   });
@@ -104,6 +110,12 @@ class _AxoPixelSpriteState extends State<AxoPixelSprite>
             widget.humanSkinHex,
             const Color(0xFFFFDDB5),
           ),
+          humanGender: widget.humanGender,
+          hairColor: AxoColors.fromHex(
+            widget.humanHairHex,
+            const Color(0xFF3B2F2F),
+          ),
+          underwater: widget.underwater,
         ),
       ),
     );
@@ -113,7 +125,6 @@ class _AxoPixelSpriteState extends State<AxoPixelSprite>
     return AnimatedBuilder(
       animation: _idleCtrl,
       builder: (context, child) {
-        // Bobbing pixelado en escalones discretos estilo 8-bit
         final step = (_idleCtrl.value * 3).floor();
         final dy = (step - 1) * 1.8;
         return Transform.translate(
@@ -133,6 +144,9 @@ class _AxoMultiPetPainter extends CustomPainter {
   final Color secondaryColor;
   final String humanOutfit;
   final Color skinColor;
+  final String humanGender;
+  final Color hairColor;
+  final bool underwater;
 
   _AxoMultiPetPainter({
     required this.mood,
@@ -141,18 +155,23 @@ class _AxoMultiPetPainter extends CustomPainter {
     required this.secondaryColor,
     required this.humanOutfit,
     required this.skinColor,
+    required this.humanGender,
+    required this.hairColor,
+    required this.underwater,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final double u = size.width / 16.0;
+    final double u = size.width / 32.0;
 
     final Color base = mood == AxoMood.thirsty
         ? Color.lerp(primaryColor, const Color(0xFF64748B), 0.35)!
         : primaryColor;
-    final Color light = AxoColors.lighten(base, 0.20);
+    final Color light = AxoColors.lighten(base, 0.22);
     final Color dark = AxoColors.darken(base, 0.24);
+    final Color outline = AxoColors.darken(base, 0.42);
     final Color accent = secondaryColor;
+    final Color accentDark = AxoColors.darken(accent, 0.22);
     const Color eye = Color(0xFF0A0E13);
     const Color white = Color(0xFFF8FAFC);
 
@@ -161,243 +180,284 @@ class _AxoMultiPetPainter extends CustomPainter {
         ..color = fill
         ..isAntiAlias = false;
       canvas.drawRect(
-        Rect.fromLTWH(x * u, y * u, w * u + 0.25, h * u + 0.25),
+        Rect.fromLTWH(x * u, y * u, w * u + 0.2, h * u + 0.2),
         paint,
       );
     }
 
-    void drawSparklesIfRadiant() {
+    void drawSparkles() {
       if (mood == AxoMood.radiant) {
-        px(1, 2, 1, 1, AxoColors.secondary);
-        px(14, 2, 1, 1, AxoColors.primary);
-        px(14, 5, 1, 1, AxoColors.tertiary);
+        px(2, 4, 1, 3, AxoColors.secondary);
+        px(1, 5, 3, 1, AxoColors.secondary);
+        px(28, 3, 1, 3, AxoColors.primary);
+        px(27, 4, 3, 1, AxoColors.primary);
+        px(28, 10, 2, 2, AxoColors.tertiary);
       } else if (mood == AxoMood.thirsty) {
-        // Gota de sudor pixelada
-        px(14, 3, 1, 2, AxoColors.tertiary);
+        px(27, 6, 2, 3, AxoColors.tertiary);
+        px(27, 9, 2, 1, const Color(0xFFB45309));
       }
     }
 
-    void drawFace({
-      required int leftEyeX,
-      required int rightEyeX,
-      required int eyeY,
-      required int mouthY,
-      Color faceColor = eye,
+    void drawCuteEyesAndMouth({
+      required int lx,
+      required int rx,
+      required int ey,
+      required int my,
+      Color faceCol = eye,
     }) {
       if (mood == AxoMood.thirsty) {
-        px(leftEyeX, eyeY, 2, 1, faceColor);
-        px(rightEyeX - 1, eyeY, 2, 1, faceColor);
-        px((leftEyeX + rightEyeX) ~/ 2, mouthY + 1, 2, 1, faceColor);
+        px(lx, ey + 1, 3, 1, faceCol);
+        px(rx - 1, ey + 1, 3, 1, faceCol);
+        px((lx + rx) ~/ 2, my + 1, 4, 1, faceCol);
       } else if (mood == AxoMood.radiant) {
-        px(leftEyeX, eyeY, 1, 1, faceColor);
-        px(leftEyeX + 1, eyeY - 1, 1, 1, faceColor);
-        px(rightEyeX - 1, eyeY - 1, 1, 1, faceColor);
-        px(rightEyeX, eyeY, 1, 1, faceColor);
-        px(leftEyeX + 1, mouthY, math.max(2, rightEyeX - leftEyeX - 1), 1, faceColor);
+        // Ojos felices ^ ^
+        px(lx, ey + 1, 1, 1, faceCol);
+        px(lx + 1, ey, 2, 1, faceCol);
+        px(lx + 3, ey + 1, 1, 1, faceCol);
+        px(rx - 1, ey + 1, 1, 1, faceCol);
+        px(rx, ey, 2, 1, faceCol);
+        px(rx + 2, ey + 1, 1, 1, faceCol);
+        // Sonrisa
+        px(lx + 2, my, math.max(4, rx - lx - 1), 1, faceCol);
+        px(lx + 3, my + 1, math.max(2, rx - lx - 3), 1, faceCol);
       } else {
-        px(leftEyeX, eyeY, 1, 2, faceColor);
-        px(rightEyeX, eyeY, 1, 2, faceColor);
-        px((leftEyeX + rightEyeX) ~/ 2, mouthY, 2, 1, faceColor);
+        // Ojos 2x3 con brillo blanco 1x1
+        px(lx, ey, 2, 3, faceCol);
+        px(lx, ey, 1, 1, white);
+        px(rx, ey, 2, 3, faceCol);
+        px(rx, ey, 1, 1, white);
+        px((lx + rx) ~/ 2, my, 4, 1, faceCol);
       }
     }
 
     switch (petType) {
       case 'cat':
-        // Orejas puntiagudas
-        px(3, 2, 2, 2, dark);
-        px(4, 3, 1, 1, accent);
-        px(11, 2, 2, 2, dark);
-        px(11, 3, 1, 1, accent);
-        // Cabeza y cuerpo
-        px(3, 4, 10, 8, base);
-        px(4, 3, 8, 1, base);
-        px(4, 12, 8, 2, dark);
-        // Collar personalizable
-        px(4, 12, 8, 1, accent);
-        px(7, 13, 2, 1, AxoColors.tertiary);
-        // Bigotes
-        px(1, 8, 2, 1, light);
-        px(13, 8, 2, 1, light);
-        // Nariz rosada
-        px(7, 8, 2, 1, const Color(0xFFFB7185));
-        drawFace(leftEyeX: 5, rightEyeX: 10, eyeY: 6, mouthY: 10);
-        drawSparklesIfRadiant();
+        // Contorno orejas + cabeza
+        px(5, 4, 3, 4, outline);
+        px(24, 4, 3, 4, outline);
+        px(6, 5, 2, 3, dark);
+        px(24, 5, 2, 3, dark);
+        px(7, 6, 2, 2, accent);
+        px(23, 6, 2, 2, accent);
+        // Cabeza 32x32 con contorno y sombreado
+        px(6, 7, 20, 17, outline);
+        px(7, 8, 18, 15, base);
+        px(8, 8, 16, 3, light);
+        px(7, 20, 18, 3, dark);
+        // Collar y cascabel
+        px(8, 23, 16, 2, accent);
+        px(14, 24, 4, 2, AxoColors.tertiary);
+        // Patitas y cola
+        px(8, 25, 5, 3, dark);
+        px(19, 25, 5, 3, dark);
+        px(25, 20, 3, 5, outline);
+        px(26, 21, 2, 3, base);
+        // Bigotes finos 1px
+        px(2, 15, 4, 1, light);
+        px(2, 17, 4, 1, light);
+        px(26, 15, 4, 1, light);
+        px(26, 17, 4, 1, light);
+        // Naricita
+        px(15, 16, 2, 2, const Color(0xFFFB7185));
+        drawCuteEyesAndMouth(lx: 10, rx: 20, ey: 12, my: 19);
+        drawSparkles();
         break;
 
       case 'dog':
-        // Orejas caídas a los lados
-        px(2, 4, 2, 5, dark);
-        px(12, 4, 2, 5, dark);
+        // Orejas caídas con contorno
+        px(4, 8, 4, 11, outline);
+        px(5, 9, 2, 9, dark);
+        px(24, 8, 4, 11, outline);
+        px(25, 9, 2, 9, dark);
         // Cabeza
-        px(4, 3, 8, 9, base);
-        px(5, 2, 6, 1, light);
+        px(7, 5, 18, 19, outline);
+        px(8, 6, 16, 17, base);
+        px(10, 6, 12, 3, light);
         // Hocico claro
-        px(6, 8, 4, 3, light);
-        px(7, 8, 2, 1, eye);
-        // Lengüita si está feliz
+        px(11, 15, 10, 6, light);
+        px(14, 15, 4, 2, eye);
         if (mood != AxoMood.thirsty) {
-          px(7, 11, 2, 2, const Color(0xFFFB7185));
+          px(14, 21, 4, 3, const Color(0xFFFB7185));
         }
-        // Collar
-        px(4, 12, 8, 1, accent);
-        px(4, 13, 3, 2, dark);
-        px(9, 13, 3, 2, dark);
-        drawFace(leftEyeX: 5, rightEyeX: 10, eyeY: 6, mouthY: 10);
-        drawSparklesIfRadiant();
+        // Collar y patitas
+        px(8, 24, 16, 2, accent);
+        px(8, 26, 5, 3, dark);
+        px(19, 26, 5, 3, dark);
+        drawCuteEyesAndMouth(lx: 10, rx: 20, ey: 11, my: 19);
+        drawSparkles();
         break;
 
       case 'human':
-        // Cabello / Gorra (usa secondaryColor para gorra/pelo o detalle)
-        px(5, 1, 6, 2, dark);
-        px(4, 2, 8, 2, dark);
-        // Rostro (skinColor)
-        px(5, 4, 6, 4, skinColor);
-        // Ojos y boca
-        if (mood == AxoMood.thirsty) {
-          px(6, 5, 1, 1, eye);
-          px(9, 5, 1, 1, eye);
-          px(7, 7, 2, 1, eye);
-        } else if (mood == AxoMood.radiant) {
-          px(6, 5, 1, 1, eye);
-          px(9, 5, 1, 1, eye);
-          px(6, 7, 4, 1, eye);
-        } else {
-          px(6, 5, 1, 1, eye);
-          px(9, 5, 1, 1, eye);
-          px(7, 7, 2, 1, const Color(0xFFB45309));
+        final activeHair = humanGender == 'female' ? hairColor : dark;
+        // Contorno cabeza
+        px(9, 2, 14, 14, outline);
+        px(10, 3, 12, 4, activeHair);
+        if (humanGender == 'female') {
+          px(7, 6, 3, 11, activeHair);
+          px(22, 6, 3, 11, activeHair);
         }
-        // Torso / Ropa editable (base = color prenda superior, accent = pantalón/detalle)
+        // Rostro
+        px(10, 7, 12, 9, skinColor);
+        // Ojos con brillo
+        px(12, 10, 2, 2, eye);
+        px(12, 10, 1, 1, white);
+        px(18, 10, 2, 2, eye);
+        px(18, 10, 1, 1, white);
+        if (mood == AxoMood.radiant) {
+          px(13, 14, 6, 1, eye);
+        } else {
+          px(14, 14, 4, 1, mood == AxoMood.thirsty ? eye : const Color(0xFFB45309));
+        }
+        // Torso / Ropa
+        px(7, 16, 18, 9, outline);
         if (humanOutfit == 'armor') {
-          // Armadura estilo Minecraft (hombreras + peto brillante)
-          px(3, 8, 10, 4, base);
-          px(3, 8, 2, 2, light);
-          px(11, 8, 2, 2, light);
-          px(6, 9, 4, 2, accent);
+          px(8, 17, 16, 7, base);
+          px(7, 17, 3, 3, light);
+          px(22, 17, 3, 3, light);
+          px(12, 19, 8, 3, accent);
         } else if (humanOutfit == 'hoodie') {
-          // Buzo con capucha y cordones
-          px(4, 8, 8, 4, base);
-          px(3, 8, 1, 3, dark);
-          px(12, 8, 1, 3, dark);
-          px(6, 8, 1, 2, white);
-          px(9, 8, 1, 2, white);
+          px(8, 17, 16, 7, base);
+          px(6, 17, 2, 6, dark);
+          px(24, 17, 2, 6, dark);
+          px(13, 17, 1, 4, white);
+          px(18, 17, 1, 4, white);
         } else {
-          // Remera clásica + brazos de piel
-          px(4, 8, 8, 4, base);
-          px(3, 8, 1, 3, skinColor);
-          px(12, 8, 1, 3, skinColor);
+          px(8, 17, 16, 7, base);
+          px(6, 17, 2, 6, skinColor);
+          px(24, 17, 2, 6, skinColor);
         }
-        // Pantalón (secondaryColor) y zapatos
-        px(5, 12, 6, 2, accent);
-        px(5, 14, 2, 1, eye);
-        px(9, 14, 2, 1, eye);
-        drawSparklesIfRadiant();
+        // Pantalón y zapatos
+        px(10, 25, 12, 4, accent);
+        px(10, 29, 4, 2, eye);
+        px(18, 29, 4, 2, eye);
+        drawSparkles();
         break;
 
       case 'crocodile':
         // Cresta dorsal
-        px(5, 2, 2, 1, dark);
-        px(8, 2, 2, 1, dark);
-        // Cabeza y mandíbula ancha
-        px(4, 3, 7, 4, base);
-        px(3, 7, 11, 4, base);
-        px(4, 11, 9, 3, light);
-        // Dientes blancos pixelados
-        px(5, 10, 1, 1, white);
-        px(8, 10, 1, 1, white);
-        px(11, 10, 1, 1, white);
-        // Ojos saltones arriba
-        px(5, 4, 2, 2, white);
-        px(9, 4, 2, 2, white);
-        px(6, 5, 1, 1, eye);
-        px(10, 5, 1, 1, eye);
-        // Fosas nasales en el hocico
-        px(12, 7, 1, 1, dark);
-        if (mood == AxoMood.radiant) {
-          px(6, 12, 5, 1, dark);
-        }
-        drawSparklesIfRadiant();
+        px(9, 4, 3, 2, outline);
+        px(15, 4, 3, 2, outline);
+        px(10, 5, 2, 1, dark);
+        px(16, 5, 2, 1, dark);
+        // Cabeza + hocico largo
+        px(7, 6, 15, 8, outline);
+        px(5, 13, 23, 9, outline);
+        px(8, 7, 13, 7, base);
+        px(6, 14, 21, 7, base);
+        px(8, 21, 18, 5, light);
+        // Dientes blancos 1px
+        px(9, 20, 2, 2, white);
+        px(15, 20, 2, 2, white);
+        px(21, 20, 2, 2, white);
+        // Ojos saltones
+        px(9, 7, 4, 4, white);
+        px(17, 7, 4, 4, white);
+        px(11, 8, 2, 2, eye);
+        px(19, 8, 2, 2, eye);
+        // Patitas
+        px(8, 26, 4, 3, dark);
+        px(19, 26, 4, 3, dark);
+        drawSparkles();
         break;
 
       case 'blackhole':
-        // Anillo de acreción inclinado en pixel art
-        px(1, 8, 14, 2, base);
-        px(2, 7, 12, 1, light);
-        px(3, 10, 10, 1, accent);
-        // Halo superior e inferior
-        px(5, 3, 6, 1, dark);
-        px(5, 12, 6, 1, dark);
-        // Horizonte de sucesos negro puro en el centro
-        px(4, 4, 8, 8, const Color(0xFF05070A));
-        px(5, 3, 6, 10, const Color(0xFF05070A));
+        // Disco de acreción en 3 tonos
+        px(2, 15, 28, 3, base);
+        px(4, 13, 24, 2, light);
+        px(5, 18, 22, 2, accent);
+        px(9, 5, 14, 22, outline);
+        px(8, 7, 16, 18, const Color(0xFF05070A));
+        px(9, 6, 14, 20, const Color(0xFF05070A));
         // Borde brillante interno
-        px(4, 5, 1, 6, base);
-        px(11, 5, 1, 6, base);
-        px(5, 4, 6, 1, light);
-        px(5, 11, 6, 1, accent);
-        // Ojitos luminosos dentro del vacío
-        drawFace(
-          leftEyeX: 6,
-          rightEyeX: 9,
-          eyeY: 7,
-          mouthY: 9,
-          faceColor: light,
-        );
-        drawSparklesIfRadiant();
+        px(8, 9, 1, 14, base);
+        px(23, 9, 1, 14, base);
+        px(10, 6, 12, 1, light);
+        px(10, 25, 12, 1, accent);
+        // Partículas orbitando
+        px(3, 9, 2, 2, light);
+        px(27, 21, 2, 2, accent);
+        drawCuteEyesAndMouth(lx: 11, rx: 19, ey: 13, my: 19, faceCol: light);
+        drawSparkles();
         break;
 
       case 'star':
-        // Estrella pixel art de 5 puntas
-        px(7, 1, 2, 2, light);
-        px(6, 3, 4, 2, base);
-        px(2, 5, 12, 3, base);
-        px(3, 5, 3, 1, light);
-        px(4, 8, 8, 3, base);
-        px(3, 11, 3, 2, dark);
-        px(10, 11, 3, 2, dark);
-        px(2, 13, 2, 1, dark);
-        px(12, 13, 2, 1, dark);
-        // Mejillas
-        px(4, 8, 1, 1, accent);
-        px(11, 8, 1, 1, accent);
-        drawFace(leftEyeX: 6, rightEyeX: 9, eyeY: 6, mouthY: 9);
-        drawSparklesIfRadiant();
+        // Estrella 5 puntas con contorno y sombreado
+        px(14, 2, 4, 4, outline);
+        px(15, 3, 2, 3, light);
+        px(12, 6, 8, 4, base);
+        px(4, 10, 24, 6, base);
+        px(6, 10, 6, 2, light);
+        px(8, 16, 16, 6, base);
+        px(6, 22, 6, 4, dark);
+        px(20, 22, 6, 4, dark);
+        px(4, 26, 4, 2, outline);
+        px(24, 26, 4, 2, outline);
+        px(8, 16, 2, 2, accent);
+        px(22, 16, 2, 2, accent);
+        drawCuteEyesAndMouth(lx: 11, rx: 19, ey: 12, my: 18);
+        drawSparkles();
         break;
 
       case 'moon':
-        // Luna creciente / llena estilizada con cráteres pixel
-        px(5, 2, 6, 1, light);
-        px(3, 3, 9, 2, base);
-        px(2, 5, 10, 6, base);
-        px(3, 11, 9, 2, base);
-        px(5, 13, 6, 1, dark);
-        // Recorte interior suave o cráteres
-        px(4, 4, 2, 2, light);
-        px(9, 10, 2, 2, dark);
-        px(3, 9, 1, 1, accent);
-        px(10, 8, 1, 1, accent);
-        drawFace(leftEyeX: 5, rightEyeX: 9, eyeY: 6, mouthY: 9);
-        drawSparklesIfRadiant();
+        // Luna con contorno, cráteres suaves y estrellitas
+        px(9, 3, 14, 2, outline);
+        px(6, 5, 20, 4, outline);
+        px(4, 9, 24, 14, outline);
+        px(6, 23, 20, 4, outline);
+        px(9, 27, 14, 2, outline);
+        px(10, 4, 12, 24, base);
+        px(7, 6, 18, 20, base);
+        px(5, 10, 22, 12, base);
+        // Brillo y cráteres
+        px(8, 7, 5, 3, light);
+        px(19, 20, 4, 4, dark);
+        px(7, 18, 3, 3, accentDark);
+        px(21, 9, 2, 2, accent);
+        drawCuteEyesAndMouth(lx: 10, rx: 19, ey: 12, my: 18);
+        drawSparkles();
         break;
 
       case 'droplet':
       default:
-        // Gotita Axo original con colores personalizables
-        px(7, 1, 2, 1, dark);
-        px(6, 2, 4, 1, base);
-        px(5, 3, 6, 2, base);
-        px(4, 5, 8, 2, base);
-        px(3, 7, 10, 5, base);
-        px(4, 12, 8, 2, base);
-        px(5, 14, 6, 1, dark);
-        // Aletas laterales (secondaryColor)
-        px(2, 8, 1, 2, accent);
-        px(13, 8, 1, 2, accent);
+        // Gotita Axo 32x32 con contorno, sombreado y aletas
+        px(14, 2, 4, 2, outline);
+        px(12, 4, 8, 3, outline);
+        px(10, 7, 12, 4, outline);
+        px(8, 11, 16, 4, outline);
+        px(6, 15, 20, 9, outline);
+        px(8, 24, 16, 4, outline);
+        px(11, 28, 10, 2, outline);
+        // Relleno base
+        px(13, 4, 6, 3, base);
+        px(11, 7, 10, 4, base);
+        px(9, 11, 14, 4, base);
+        px(7, 15, 18, 9, base);
+        px(9, 24, 14, 3, base);
+        px(11, 27, 10, 1, dark);
+        // Aletas laterales
+        px(4, 16, 2, 4, accent);
+        px(26, 16, 2, 4, accent);
         // Brillo especular
-        px(5, 5, 1, 2, light);
-        px(6, 4, 1, 1, light);
-        drawFace(leftEyeX: 5, rightEyeX: 10, eyeY: 8, mouthY: 10);
-        drawSparklesIfRadiant();
+        px(10, 10, 2, 4, light);
+        px(12, 8, 2, 2, light);
+        px(10, 10, 1, 2, white);
+        drawCuteEyesAndMouth(lx: 10, rx: 20, ey: 16, my: 21);
+        drawSparkles();
         break;
+    }
+
+    if (underwater && petType != 'droplet' && petType != 'crocodile') {
+      // Mochila / tubo de oxígeno por detrás
+      px(2, 13, 4, 10, const Color(0xFF334155));
+      px(3, 14, 2, 8, const Color(0xFF94A3B8));
+      px(3, 12, 2, 1, AxoColors.tertiary);
+      // Snorkel lateral derecho
+      px(24, 7, 2, 11, AxoColors.tertiary);
+      px(23, 17, 2, 2, eye);
+      // Máscara de buzo + visor cian translúcido
+      px(8, 10, 16, 6, const Color(0xFF0F172A));
+      px(9, 11, 14, 4, AxoColors.primary.withValues(alpha: 0.45));
+      px(10, 11, 3, 1, white.withValues(alpha: 0.85));
     }
   }
 
@@ -408,6 +468,9 @@ class _AxoMultiPetPainter extends CustomPainter {
         oldDelegate.primaryColor != primaryColor ||
         oldDelegate.secondaryColor != secondaryColor ||
         oldDelegate.humanOutfit != humanOutfit ||
-        oldDelegate.skinColor != skinColor;
+        oldDelegate.skinColor != skinColor ||
+        oldDelegate.humanGender != humanGender ||
+        oldDelegate.hairColor != hairColor ||
+        oldDelegate.underwater != underwater;
   }
 }

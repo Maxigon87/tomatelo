@@ -1,13 +1,53 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:tomatelo/services/axo_store.dart';
 import 'package:tomatelo/theme/axo_theme.dart';
 import 'package:tomatelo/widgets/axo_common_widgets.dart';
 
-class AxoHistorialScreen extends StatelessWidget {
+class AxoHistorialScreen extends StatefulWidget {
   final AxoStore store;
 
   const AxoHistorialScreen({super.key, required this.store});
+
+  @override
+  State<AxoHistorialScreen> createState() => _AxoHistorialScreenState();
+}
+
+class _AxoHistorialScreenState extends State<AxoHistorialScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _barsCtrl;
+  int _revealedDay = 0;
+  Timer? _dayTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _barsCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 550),
+    )..forward();
+
+    final maxDay = DateTime.now().day;
+    _dayTimer = Timer.periodic(const Duration(milliseconds: 22), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      if (_revealedDay >= maxDay) {
+        t.cancel();
+      } else {
+        setState(() => _revealedDay++);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _dayTimer?.cancel();
+    _barsCtrl.dispose();
+    super.dispose();
+  }
 
   static const _shortMonths = [
     'ene',
@@ -54,6 +94,7 @@ class AxoHistorialScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final store = widget.store;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final int todayWeekdayIdx = (today.weekday - 1).clamp(0, 6);
@@ -75,7 +116,7 @@ class AxoHistorialScreen extends StatelessWidget {
       elapsedDays++;
       totalWeekMl += weekValues[i];
       final target = i == todayWeekdayIdx ? store.effectiveGoalMl : goalMl;
-      if (weekValues[i] >= target) metWeekDays++;
+      if (weekValues[i] >= (target * 0.8).round()) metWeekDays++;
     }
     final int avgDailyMl =
         elapsedDays > 0 ? (totalWeekMl / elapsedDays).round() : 0;
@@ -93,7 +134,7 @@ class AxoHistorialScreen extends StatelessWidget {
       final dt = DateTime(today.year, today.month, d);
       final ml = store.dailyIntakeByDate[AxoStore.dateKey(dt)] ?? 0;
       final target = (d == today.day) ? store.effectiveGoalMl : goalMl;
-      if (ml >= target) monthDaysInGoal++;
+      if (ml >= (target * 0.8).round()) monthDaysInGoal++;
     }
 
     final int maxBarRef = math.max(
@@ -143,7 +184,7 @@ class AxoHistorialScreen extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       AxoThemeToggleButton(
-                        isDarkMode: store.isDarkMode,
+                        isDarkMode: store.effectiveIsDarkMode,
                         onToggle: store.toggleTheme,
                       ),
                       const SizedBox(width: 8),
@@ -280,7 +321,7 @@ class AxoHistorialScreen extends StatelessWidget {
                           final isFuture = i > todayWeekdayIdx;
                           final target =
                               isToday ? store.effectiveGoalMl : goalMl;
-                          final isMet = !isFuture && ml >= target;
+                          final isMet = !isFuture && ml >= (target * 0.8).round();
 
                           final double rawRatio =
                               maxBarRef > 0 ? (ml / maxBarRef) : 0.0;
@@ -312,8 +353,18 @@ class AxoHistorialScreen extends StatelessWidget {
                                 Expanded(
                                   child: Align(
                                     alignment: Alignment.bottomCenter,
-                                    child: FractionallySizedBox(
-                                      heightFactor: barFactor,
+                                    child: AnimatedBuilder(
+                                      animation: _barsCtrl,
+                                      builder: (context, child) {
+                                        final animFactor = (barFactor *
+                                                Curves.easeOutCubic
+                                                    .transform(_barsCtrl.value))
+                                            .clamp(0.04, 1.0);
+                                        return FractionallySizedBox(
+                                          heightFactor: animFactor,
+                                          child: child,
+                                        );
+                                      },
                                       child: Container(
                                         width: 24,
                                         decoration: BoxDecoration(
@@ -419,19 +470,20 @@ class AxoHistorialScreen extends StatelessWidget {
                             isToday ? store.effectiveGoalMl : goalMl;
                         final double ratio = target > 0 ? (ml / target) : 0;
 
+                        final bool isRevealed = dayNum <= _revealedDay;
                         Color bg;
                         Color fg;
                         Color borderCol;
 
-                        if (isToday && ratio < 1.0) {
-                          bg = AxoColors.secondaryContainer;
-                          fg = AxoColors.onSecondaryContainer;
-                          borderCol = AxoColors.secondary;
-                        } else if (isFuture) {
+                        if (isFuture || !isRevealed) {
                           bg = AxoColors.surfaceContainerLowest;
                           fg = AxoColors.outline;
                           borderCol = AxoColors.surfaceContainerHigh;
-                        } else if (ratio >= 1.0) {
+                        } else if (isToday && ratio < 0.8) {
+                          bg = AxoColors.secondaryContainer;
+                          fg = AxoColors.onSecondaryContainer;
+                          borderCol = AxoColors.secondary;
+                        } else if (ratio >= 0.8) {
                           bg = AxoColors.primaryContainer;
                           fg = AxoColors.onPrimaryContainer;
                           borderCol = AxoColors.primary;
@@ -478,12 +530,12 @@ class AxoHistorialScreen extends StatelessWidget {
                           boxColor: AxoColors.surfaceContainerHighest,
                           borderColor:
                               AxoColors.primary.withValues(alpha: 0.55),
-                          label: '50–99%',
+                          label: '50–79%',
                         ),
                         const _LegendItem(
                           boxColor: AxoColors.primaryContainer,
                           borderColor: AxoColors.primary,
-                          label: 'Meta 100%',
+                          label: '80%+ (Meta)',
                         ),
                       ],
                     ),

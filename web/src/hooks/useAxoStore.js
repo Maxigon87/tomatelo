@@ -6,12 +6,13 @@ import {
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
 } from 'firebase/auth';
-import { auth } from '../firebase';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { auth, db } from '../firebase';
 import { PET_CATALOG } from '../components/AxoSprite';
 
 const SESSION_KEY = 'axo_web_session_email_v1';
 const ACCOUNTS_KEY = 'axo_web_accounts_v1';
-const STATE_PREFIX = 'axo_hydration_user_state_v2_';
+const STATE_PREFIX = 'axo_hydration_cloud_v3_';
 
 export function formatDateKey(dt) {
   const y = dt.getFullYear();
@@ -24,35 +25,6 @@ function createSeededState(email = '') {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const todayKey = formatDateKey(today);
-
-  const samplePastOffsets = {
-    1: 2500,
-    2: 2600,
-    3: 2500,
-    4: 2800,
-    5: 2500,
-    6: 2550,
-    7: 2500,
-    8: 1800,
-    9: 2500,
-    10: 2600,
-    11: 1200,
-    12: 2500,
-    13: 1950,
-    14: 2500,
-    15: 2500,
-    16: 1100,
-    17: 2500,
-    18: 2500,
-  };
-
-  const dailyIntakeByDate = {};
-  Object.entries(samplePastOffsets).forEach(([offsetStr, ml]) => {
-    const d = new Date(today);
-    d.setDate(d.getDate() - Number(offsetStr));
-    dailyIntakeByDate[formatDateKey(d)] = ml;
-  });
-  dailyIntakeByDate[todayKey] = 1500;
 
   const rawName = email ? email.split('@')[0] : '';
   const defaultName = rawName
@@ -69,19 +41,26 @@ function createSeededState(email = '') {
     presetTermo: 750,
     heatDate: todayKey,
     heatActiveToday: false,
-    todayHistoryStack: [500, 500, 500],
-    dailyIntakeByDate,
+    todayHistoryStack: [],
+    dailyIntakeByDate: {},
     remindersEnabled: true,
     wakeTime: '07:30',
     sleepTime: '23:00',
     reminderFrequency: 'Cada 2 h',
     isDarkMode: true,
+    themeAutoMode: false,
+    darkStartTime: '20:00',
+    darkEndTime: '07:00',
+    themeOverrideDate: null,
+    themeOverrideDark: null,
     hasCompletedOnboarding: false,
     petType: 'droplet',
     petPrimaryColor: '#22D3EE',
     petSecondaryColor: '#CEBDFF',
     humanOutfit: 'hoodie',
     humanSkinColor: '#FFDDB5',
+    humanGender: 'male',
+    humanHairColor: '#3B2F2F',
   };
 }
 
@@ -120,15 +99,40 @@ export function useAxoStore() {
     }
   });
 
+  const [accountUid, setAccountUid] = useState('');
   const [state, setState] = useState(() => loadStateForEmail(accountEmail));
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (fbUser) => {
+    const unsub = onAuthStateChanged(auth, async (fbUser) => {
       if (fbUser?.email) {
         const clean = fbUser.email.toLowerCase();
         localStorage.setItem(SESSION_KEY, clean);
         setAccountEmail(clean);
-        setState(loadStateForEmail(clean));
+        setAccountUid(fbUser.uid);
+
+        const localLoaded = loadStateForEmail(clean);
+        setState(localLoaded);
+
+        try {
+          const snap = await getDoc(doc(db, 'axo_users', fbUser.uid));
+          if (snap.exists() && snap.data()) {
+            const cloudData = snap.data();
+            const hasCloudProfile =
+              cloudData.hasCompletedOnboarding === true ||
+              cloudData.weightKg != null ||
+              cloudData.dailyIntakeByDate != null;
+            // La nube es la fuente de verdad (sin mezclar cachés locales viejos)
+            const merged = {
+              ...createSeededState(clean),
+              ...cloudData,
+              hasCompletedOnboarding: hasCloudProfile ? true : Boolean(cloudData.hasCompletedOnboarding),
+            };
+            setState(merged);
+            localStorage.setItem(`${STATE_PREFIX}${clean}`, JSON.stringify(merged));
+          }
+        } catch (e) {
+          console.warn('No se pudo leer estado desde Firestore:', e);
+        }
       }
     });
     return () => unsub();
@@ -141,7 +145,12 @@ export function useAxoStore() {
     } catch (e) {
       console.warn('Error guardando en localStorage:', e);
     }
-  }, [state, accountEmail]);
+    if (accountUid) {
+      setDoc(doc(db, 'axo_users', accountUid), state, { merge: true }).catch((e) => {
+        console.warn('Error sincronizando con Firestore:', e);
+      });
+    }
+  }, [state, accountEmail, accountUid]);
 
   const signInOrRegister = useCallback(async ({ email, password, isRegister }) => {
     const cleanEmail = (email || '').trim().toLowerCase();
@@ -225,6 +234,7 @@ export function useAxoStore() {
     } catch {}
     localStorage.removeItem(SESSION_KEY);
     setAccountEmail('');
+    setAccountUid('');
   }, []);
 
   const todayKey = formatDateKey(new Date());
@@ -252,13 +262,13 @@ export function useAxoStore() {
     const now = new Date();
     const cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     let count = 0;
-    if ((state.dailyIntakeByDate[formatDateKey(cursor)] || 0) >= effectiveGoalMl) {
+    if ((state.dailyIntakeByDate[formatDateKey(cursor)] || 0) >= Math.round(effectiveGoalMl * 0.8)) {
       count++;
     }
     cursor.setDate(cursor.getDate() - 1);
     while (true) {
       const val = state.dailyIntakeByDate[formatDateKey(cursor)] || 0;
-      if (val >= baseGoalMl) {
+      if (val >= Math.round(baseGoalMl * 0.8)) {
         count++;
         cursor.setDate(cursor.getDate() - 1);
       } else {
@@ -372,9 +382,51 @@ export function useAxoStore() {
     []
   );
 
+  const effectiveIsDarkMode = useMemo(() => {
+    if (!state.themeAutoMode) return Boolean(state.isDarkMode);
+    if (state.themeOverrideDate === todayKey && state.themeOverrideDark != null) {
+      return Boolean(state.themeOverrideDark);
+    }
+    const parseMin = (hhmm, fb) => {
+      const [h, m] = (hhmm || '').split(':').map(Number);
+      return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : fb;
+    };
+    const start = parseMin(state.darkStartTime, 20 * 60);
+    const end = parseMin(state.darkEndTime, 7 * 60);
+    const now = new Date();
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    if (start === end) return true;
+    if (start < end) return nowMin >= start && nowMin < end;
+    return nowMin >= start || nowMin < end;
+  }, [
+    state.themeAutoMode,
+    state.isDarkMode,
+    state.themeOverrideDate,
+    state.themeOverrideDark,
+    state.darkStartTime,
+    state.darkEndTime,
+    todayKey,
+  ]);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.toggle('dark', effectiveIsDarkMode);
+    }
+  }, [effectiveIsDarkMode]);
+
   const toggleTheme = useCallback(() => {
-    setState((prev) => ({ ...prev, isDarkMode: !prev.isDarkMode }));
-  }, []);
+    const tk = formatDateKey(new Date());
+    setState((prev) => {
+      if (prev.themeAutoMode) {
+        return {
+          ...prev,
+          themeOverrideDate: tk,
+          themeOverrideDark: !effectiveIsDarkMode,
+        };
+      }
+      return { ...prev, isDarkMode: !prev.isDarkMode };
+    });
+  }, [effectiveIsDarkMode]);
 
   const updateField = useCallback((patch) => {
     setState((prev) => ({ ...prev, ...patch }));
@@ -388,6 +440,7 @@ export function useAxoStore() {
     changePassword,
     signOut,
     state,
+    effectiveIsDarkMode,
     todayKey,
     petDisplayName,
     baseGoalMl,

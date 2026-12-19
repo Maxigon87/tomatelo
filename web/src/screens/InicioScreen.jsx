@@ -1,4 +1,5 @@
 import { AxoSprite } from '../components/AxoSprite';
+import { PixelWaterCircle } from '../components/PixelWaterCircle';
 import { StreakBadge, PixelSwitch, ThemeToggleButton } from '../components/CommonUI';
 import { triggerPixelWaterSplash } from '../utils/pixelWaterSplash';
 
@@ -42,12 +43,12 @@ export function InicioScreen({ store }) {
   if (progressPercent < 40) {
     mood = 'thirsty';
     moodText = `${petDisplayName} tiene un poco de sed. ¡Toma un vaso!`;
+  } else if (progressPercent >= 100) {
+    mood = 'radiant';
+    moodText = `¡Meta cumplida! ${petDisplayName} está radiante hoy.`;
   } else if (progressPercent >= 80) {
     mood = 'radiant';
-    moodText =
-      progressPercent >= 100
-        ? `¡Meta cumplida! ${petDisplayName} está radiante hoy.`
-        : `¡${petDisplayName} está radiante! Ya casi llegas a tu meta.`;
+    moodText = '¡Racha asegurada! Vas por el 100%';
   }
 
   const dashOffset = (CIRCUMFERENCE * (1 - progressRatio)).toFixed(2);
@@ -76,44 +77,27 @@ export function InicioScreen({ store }) {
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <ThemeToggleButton isDark={state.isDarkMode} onToggle={store.toggleTheme} />
+          <ThemeToggleButton isDark={store.effectiveIsDarkMode} onToggle={store.toggleTheme} />
           <StreakBadge days={streakDays} />
         </div>
       </header>
 
       <main className="flex flex-col items-center gap-gutter-xl">
-        {/* Centro: Contador circular + Mascota Pixel Art personalizable */}
+        {/* Centro: Tanque cuadrado completo de agua pixelada + Mascota flotando */}
         <section
           aria-label="Progreso diario de hidratación"
-          className="w-full mc-panel-low p-6 flex flex-col items-center gap-gutter-md"
+          className="w-full mc-panel-low p-4 flex flex-col items-center gap-3"
         >
-          <div className="relative w-[228px] h-[228px] flex items-center justify-center">
-            <svg className="w-full h-full -rotate-90" viewBox="0 0 220 220" aria-hidden="true">
-              <circle
-                cx="110"
-                cy="110"
-                r="94"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="14"
-                className="text-surface-container-highest"
-              />
-              <circle
-                cx="110"
-                cy="110"
-                r="94"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="14"
-                strokeLinecap="butt"
-                strokeDasharray={CIRCUMFERENCE}
-                strokeDashoffset={dashOffset}
-                className="text-primary-container transition-all duration-ring-fill ease-ring-fill"
-              />
-            </svg>
+          <div className="relative w-full h-[232px] flex items-center justify-center border-[4px] border-surface-container-highest bg-surface-container-lowest overflow-hidden">
+            <PixelWaterCircle progress={progressRatio} currentMl={currentMl} />
 
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-center px-6">
-              <div className="w-20 h-20 flex items-center justify-center">
+            <div className="relative z-20 flex flex-col items-center justify-center gap-1.5 text-center px-6">
+              <div
+                className="w-24 h-24 flex items-center justify-center transition-transform duration-500"
+                style={{
+                  transform: `translateY(${Math.round((0.5 - progressRatio) * 14)}px)`,
+                }}
+              >
                 <AxoSprite
                   mood={mood}
                   petType={state.petType}
@@ -121,6 +105,9 @@ export function InicioScreen({ store }) {
                   secondaryHex={state.petSecondaryColor}
                   humanOutfit={state.humanOutfit}
                   humanSkinHex={state.humanSkinColor}
+                  humanGender={state.humanGender}
+                  humanHairHex={state.humanHairColor}
+                  underwater={progressRatio >= 0.45}
                 />
               </div>
 
@@ -132,10 +119,6 @@ export function InicioScreen({ store }) {
                   / {(effectiveGoalMl / 1000).toFixed(1)} L
                 </span>
               </div>
-
-              <span className="inline-flex items-center bg-surface-container-high border border-outline-variant px-2.5 py-0.5 font-pixel text-[11px] text-primary tabular-nums">
-                {progressPercent}%
-              </span>
             </div>
           </div>
 
@@ -153,9 +136,8 @@ export function InicioScreen({ store }) {
               type="button"
               disabled={!canUndo}
               onClick={undoLastWater}
-              className={`mc-btn inline-flex items-center justify-center gap-1 text-on-surface-variant px-2.5 py-1.5 font-pixel text-[10px] ${
-                !canUndo ? 'opacity-40 cursor-not-allowed' : ''
-              }`}
+              className={`mc-btn inline-flex items-center justify-center gap-1 text-on-surface-variant px-2.5 py-1.5 font-pixel text-[10px] ${!canUndo ? 'opacity-40 cursor-not-allowed' : ''
+                }`}
             >
               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
                 undo

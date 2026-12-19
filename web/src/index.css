@@ -113,6 +113,68 @@
   animation: axoPixelBob 1.4s steps(2, end) infinite;
 }
 
+@keyframes pixelBubbleRise {
+  0% {
+    transform: translateY(104vh);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.45;
+  }
+  90% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateY(-12vh);
+    opacity: 0;
+  }
+}
+
+@keyframes pixelBubblePop {
+  0% {
+    transform: translateY(104vh) scale(1);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.48;
+  }
+  78% {
+    transform: translateY(16vh) scale(1);
+    opacity: 0.48;
+  }
+  84% {
+    transform: translateY(14vh) scale(1.45);
+    opacity: 0.65;
+  }
+  90% {
+    transform: translateY(12vh) scale(0.2);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(12vh) scale(0);
+    opacity: 0;
+  }
+}
+
+.pixel-bubble-rise,
+.pixel-bubble-pop {
+  position: absolute;
+  bottom: 0;
+  background-color: rgba(34, 211, 238, 0.35);
+  border: 2px solid rgba(138, 235, 255, 0.65);
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.45);
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.pixel-bubble-rise {
+  animation-name: pixelBubbleRise;
+}
+
+.pixel-bubble-pop {
+  animation-name: pixelBubblePop;
+}
+
 @keyframes screenEnterRight {
   0% {
     opacity: 0;
@@ -176,6 +238,10 @@ html:not(.dark) .bg-surface-container-high {
 html:not(.dark) .bg-surface-container-lowest,
 html:not(.dark) .bg-surface-container-low {
   background-color: #f1f5f9 !important;
+}
+
+html:not(.dark) .border-surface-container-highest {
+  border-color: #94a3b8 !important;
 }
 
 html:not(.dark) .mc-panel,

@@ -1,9 +1,9 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:tomatelo/services/axo_store.dart';
 import 'package:tomatelo/theme/axo_theme.dart';
 import 'package:tomatelo/widgets/axo_common_widgets.dart';
 import 'package:tomatelo/widgets/axo_pixel_sprite.dart';
+import 'package:tomatelo/widgets/pixel_water_circle.dart';
 import 'package:tomatelo/widgets/pixel_water_splash.dart';
 
 class AxoInicioScreen extends StatelessWidget {
@@ -49,11 +49,12 @@ class AxoInicioScreen extends StatelessWidget {
     if (pct < 40) {
       mood = AxoMood.thirsty;
       moodText = '$petName tiene un poco de sed. ¡Toma un vaso!';
+    } else if (pct >= 100) {
+      mood = AxoMood.radiant;
+      moodText = '¡Meta cumplida! $petName está radiante hoy.';
     } else if (pct >= 80) {
       mood = AxoMood.radiant;
-      moodText = pct >= 100
-          ? '¡Meta cumplida! $petName está radiante hoy.'
-          : '¡$petName está radiante! Ya casi llegas a tu meta.';
+      moodText = '¡Racha asegurada! Vas por el 100%';
     } else {
       mood = AxoMood.steady;
       moodText = '$petName está contento. ¡Un par de sorbos más!';
@@ -103,7 +104,7 @@ class AxoInicioScreen extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       AxoThemeToggleButton(
-                        isDarkMode: store.isDarkMode,
+                        isDarkMode: store.effectiveIsDarkMode,
                         onToggle: store.toggleTheme,
                       ),
                       const SizedBox(width: 8),
@@ -117,12 +118,12 @@ class AxoInicioScreen extends StatelessWidget {
               // Centro: Contador circular pixelado + Mascota Pixel Art activa
               McPanel(
                 fillColor: AxoColors.surfaceContainerLow,
-                padding: const EdgeInsets.all(22),
+                padding: const EdgeInsets.all(16),
                 child: Column(
                   children: [
                     SizedBox(
-                      width: 228,
-                      height: 228,
+                      width: double.infinity,
+                      height: 232,
                       child: TweenAnimationBuilder<double>(
                         tween: Tween<double>(
                           begin: 0,
@@ -131,25 +132,51 @@ class AxoInicioScreen extends StatelessWidget {
                         duration: const Duration(milliseconds: 450),
                         curve: const Cubic(0.22, 1.0, 0.36, 1.0),
                         builder: (context, animatedProgress, child) {
-                          return CustomPaint(
-                            painter: _HydrationRingPainter(
-                              progress: animatedProgress,
+                          return Container(
+                            decoration: BoxDecoration(
+                              color: store.effectiveIsDarkMode
+                                  ? AxoColors.surfaceContainerLowest
+                                  : const Color(0xFFF1F5F9),
+                              border: Border.all(
+                                color: store.effectiveIsDarkMode
+                                    ? AxoColors.surfaceContainerHighest
+                                    : const Color(0xFF94A3B8),
+                                width: 6,
+                              ),
                             ),
-                            child: child,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: PixelWaterCircle(
+                                    progress: animatedProgress,
+                                    currentMl: store.currentMl,
+                                  ),
+                                ),
+                                if (child != null) child,
+                              ],
+                            ),
                           );
                         },
                         child: Center(
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              AxoPixelSprite(
-                                mood: mood,
-                                petType: store.petType,
-                                primaryHex: store.petPrimaryColor,
-                                secondaryHex: store.petSecondaryColor,
-                                humanOutfit: store.humanOutfit,
-                                humanSkinHex: store.humanSkinColor,
-                                size: 80,
+                              Transform.translate(
+                                offset: Offset(0, (0.5 - store.progressRatio) * 14),
+                                child: AxoPixelSprite(
+                                  mood: mood,
+                                  petType: store.petType,
+                                  primaryHex: store.petPrimaryColor,
+                                  secondaryHex: store.petSecondaryColor,
+                                  humanOutfit: store.humanOutfit,
+                                  humanSkinHex: store.humanSkinColor,
+                                  humanGender: store.humanGender,
+                                  humanHairHex: store.humanHairColor,
+                                  underwater: store.progressRatio >= 0.45,
+                                  size: 92,
+                                ),
                               ),
                               const SizedBox(height: 2),
                               Row(
@@ -175,27 +202,6 @@ class AxoInicioScreen extends StatelessWidget {
                                     ),
                                   ),
                                 ],
-                              ),
-                              const SizedBox(height: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AxoColors.surfaceContainerHigh,
-                                  border: Border.all(
-                                    color: AxoColors.outlineVariant,
-                                    width: 1.5,
-                                  ),
-                                ),
-                                child: Text(
-                                  '$pct%',
-                                  style: AxoColors.pixel(
-                                    size: 11,
-                                    color: AxoColors.primary,
-                                  ),
-                                ),
                               ),
                             ],
                           ),
@@ -403,46 +409,5 @@ class _QuickAddMcSlot extends StatelessWidget {
         );
       },
     );
-  }
-}
-
-class _HydrationRingPainter extends CustomPainter {
-  final double progress;
-
-  _HydrationRingPainter({required this.progress});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = (size.width / 2) - 10;
-
-    final trackPaint = Paint()
-      ..color = AxoColors.surfaceContainerHighest
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 14
-      ..isAntiAlias = false;
-    canvas.drawCircle(center, radius, trackPaint);
-
-    if (progress <= 0) return;
-
-    final ringPaint = Paint()
-      ..color = AxoColors.primaryContainer
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 14
-      ..strokeCap = StrokeCap.butt
-      ..isAntiAlias = false;
-
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      -math.pi / 2,
-      2 * math.pi * progress.clamp(0.0, 1.0),
-      false,
-      ringPaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _HydrationRingPainter oldDelegate) {
-    return oldDelegate.progress != progress;
   }
 }

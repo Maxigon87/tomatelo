@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { UnsavedChangesModal } from '../components/UnsavedChangesModal';
 import {
   AxoSprite,
   PET_CATALOG,
@@ -11,15 +13,70 @@ const HUMAN_OUTFITS = [
   { id: 'armor', label: 'Armadura' },
 ];
 
+const HAIR_COLORS = [
+  '#3B2F2F',
+  '#1C1917',
+  '#B45309',
+  '#F59E0B',
+  '#FB7185',
+  '#A855F7',
+  '#22D3EE',
+];
+
 export function PetsScreen({ store, onBack }) {
-  const { state, petDisplayName, updateField } = store;
+  const { state, updateField } = store;
+
+  const [draftType, setDraftType] = useState(state.petType);
+  const [draftPrimary, setDraftPrimary] = useState(state.petPrimaryColor);
+  const [draftSecondary, setDraftSecondary] = useState(state.petSecondaryColor);
+  const [draftOutfit, setDraftOutfit] = useState(state.humanOutfit);
+  const [draftSkin, setDraftSkin] = useState(state.humanSkinColor);
+  const [draftGender, setDraftGender] = useState(state.humanGender || 'male');
+  const [draftHair, setDraftHair] = useState(state.humanHairColor || '#3B2F2F');
+  const [savedMsg, setSavedMsg] = useState(false);
+  const [showUnsavedModal, setShowUnsavedModal] = useState(false);
+
+  const hasChanges =
+    draftType !== state.petType ||
+    draftPrimary !== state.petPrimaryColor ||
+    draftSecondary !== state.petSecondaryColor ||
+    draftOutfit !== state.humanOutfit ||
+    draftSkin !== state.humanSkinColor ||
+    draftGender !== (state.humanGender || 'male') ||
+    draftHair !== (state.humanHairColor || '#3B2F2F');
+
+  const handleBack = () => {
+    if (!hasChanges) {
+      onBack();
+      return;
+    }
+    setShowUnsavedModal(true);
+  };
+
+  const handleSave = () => {
+    updateField({
+      petType: draftType,
+      petPrimaryColor: draftPrimary,
+      petSecondaryColor: draftSecondary,
+      humanOutfit: draftOutfit,
+      humanSkinColor: draftSkin,
+      humanGender: draftGender,
+      humanHairColor: draftHair,
+    });
+    setSavedMsg(true);
+  };
+
+  const activeName =
+    draftType === 'human'
+      ? state.userName || 'Sofía'
+      : PET_CATALOG.find((p) => p.id === draftType)?.name || 'Axo';
 
   return (
     <>
       <header className="flex items-center gap-gutter-md">
         <button
           type="button"
-          onClick={onBack}
+          onClick={handleBack}
           aria-label="Volver a Configuración"
           className="mc-btn inline-flex items-center justify-center w-10 h-10 text-on-surface shrink-0"
         >
@@ -40,7 +97,7 @@ export function PetsScreen({ store, onBack }) {
           <div className="flex items-center justify-between gap-3">
             <div className="flex flex-col gap-0.5">
               <h2 className="font-pixel text-[13px] text-on-surface">
-                Pet activo: {petDisplayName}
+                Pet activo: {activeName}
               </h2>
               <p className="font-body text-body-sm text-on-surface-variant">
                 Solo puedes llevar 1 pet a la vez
@@ -49,28 +106,29 @@ export function PetsScreen({ store, onBack }) {
             <div className="w-16 h-16 p-1.5 bg-surface-container-lowest border-2 border-primary shrink-0">
               <AxoSprite
                 mood="radiant"
-                petType={state.petType}
-                primaryHex={state.petPrimaryColor}
-                secondaryHex={state.petSecondaryColor}
-                humanOutfit={state.humanOutfit}
-                humanSkinHex={state.humanSkinColor}
+                petType={draftType}
+                primaryHex={draftPrimary}
+                secondaryHex={draftSecondary}
+                humanOutfit={draftOutfit}
+                humanSkinHex={draftSkin}
+                humanGender={draftGender}
+                humanHairHex={draftHair}
               />
             </div>
           </div>
 
           <div className="grid grid-cols-4 gap-2">
             {PET_CATALOG.map((item) => {
-              const selected = state.petType === item.id;
+              const selected = draftType === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() =>
-                    updateField({
-                      petType: item.id,
-                      petPrimaryColor: item.defaultHex,
-                    })
-                  }
+                  onClick={() => {
+                    setDraftType(item.id);
+                    setDraftPrimary(item.defaultHex);
+                    setSavedMsg(false);
+                  }}
                   className={`flex flex-col items-center justify-center gap-1 p-1.5 border-2 transition-colors ${
                     selected
                       ? 'bg-primary-container/18 border-primary'
@@ -81,10 +139,12 @@ export function PetsScreen({ store, onBack }) {
                     <AxoSprite
                       mood="steady"
                       petType={item.id}
-                      primaryHex={selected ? state.petPrimaryColor : item.defaultHex}
-                      secondaryHex={state.petSecondaryColor}
-                      humanOutfit={state.humanOutfit}
-                      humanSkinHex={state.humanSkinColor}
+                      primaryHex={selected ? draftPrimary : item.defaultHex}
+                      secondaryHex={draftSecondary}
+                      humanOutfit={draftOutfit}
+                      humanSkinHex={draftSkin}
+                      humanGender={draftGender}
+                      humanHairHex={draftHair}
                       animate={false}
                     />
                   </div>
@@ -102,17 +162,20 @@ export function PetsScreen({ store, onBack }) {
 
           <div className="flex flex-col gap-2">
             <span className="font-body text-body-sm font-semibold text-on-surface-variant">
-              {state.petType === 'human' ? 'Color de ropa superior' : 'Color principal'}
+              {draftType === 'human' ? 'Color de ropa superior' : 'Color principal'}
             </span>
             <div className="flex flex-wrap gap-2">
               {PET_COLOR_PALETTE.map((hex) => {
-                const isSel = state.petPrimaryColor?.toUpperCase() === hex.toUpperCase();
+                const isSel = draftPrimary?.toUpperCase() === hex.toUpperCase();
                 return (
                   <button
                     key={hex}
                     type="button"
                     aria-label={`Color principal ${hex}`}
-                    onClick={() => updateField({ petPrimaryColor: hex })}
+                    onClick={() => {
+                      setDraftPrimary(hex);
+                      setSavedMsg(false);
+                    }}
                     style={{ backgroundColor: hex }}
                     className={`w-7 h-7 ${
                       isSel ? 'border-[3px] border-white' : 'border-2 border-surface-dim'
@@ -125,19 +188,22 @@ export function PetsScreen({ store, onBack }) {
 
           <div className="flex flex-col gap-2">
             <span className="font-body text-body-sm font-semibold text-on-surface-variant">
-              {state.petType === 'human'
+              {draftType === 'human'
                 ? 'Color de pantalón / detalles'
                 : 'Color de detalles / accesorios'}
             </span>
             <div className="flex flex-wrap gap-2">
               {PET_COLOR_PALETTE.map((hex) => {
-                const isSel = state.petSecondaryColor?.toUpperCase() === hex.toUpperCase();
+                const isSel = draftSecondary?.toUpperCase() === hex.toUpperCase();
                 return (
                   <button
                     key={hex}
                     type="button"
                     aria-label={`Color secundario ${hex}`}
-                    onClick={() => updateField({ petSecondaryColor: hex })}
+                    onClick={() => {
+                      setDraftSecondary(hex);
+                      setSavedMsg(false);
+                    }}
                     style={{ backgroundColor: hex }}
                     className={`w-7 h-7 ${
                       isSel ? 'border-[3px] border-white' : 'border-2 border-surface-dim'
@@ -148,20 +214,80 @@ export function PetsScreen({ store, onBack }) {
             </div>
           </div>
 
-          {state.petType === 'human' && (
+          {draftType === 'human' && (
             <>
+              <div className="flex flex-col gap-2">
+                <span className="font-body text-body-sm font-semibold text-on-surface-variant">
+                  Género
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { id: 'male', label: 'Hombre' },
+                    { id: 'female', label: 'Mujer' },
+                  ].map((g) => {
+                    const isSel = draftGender === g.id;
+                    return (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => {
+                          setDraftGender(g.id);
+                          setSavedMsg(false);
+                        }}
+                        className={`mc-btn py-2 font-pixel text-[10px] ${
+                          isSel ? 'mc-btn-primary' : 'text-on-surface-variant'
+                        }`}
+                      >
+                        {g.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {draftGender === 'female' && (
+                <div className="flex flex-col gap-2">
+                  <span className="font-body text-body-sm font-semibold text-on-surface-variant">
+                    Color de pelo
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {HAIR_COLORS.map((hex) => {
+                      const isSel = draftHair?.toUpperCase() === hex.toUpperCase();
+                      return (
+                        <button
+                          key={hex}
+                          type="button"
+                          aria-label={`Color de pelo ${hex}`}
+                          onClick={() => {
+                            setDraftHair(hex);
+                            setSavedMsg(false);
+                          }}
+                          style={{ backgroundColor: hex }}
+                          className={`w-7 h-7 ${
+                            isSel ? 'border-[3px] border-white' : 'border-2 border-surface-dim'
+                          }`}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div className="flex flex-col gap-2">
                 <span className="font-body text-body-sm font-semibold text-on-surface-variant">
                   Estilo de ropa
                 </span>
                 <div className="grid grid-cols-3 gap-2">
                   {HUMAN_OUTFITS.map((out) => {
-                    const isSel = state.humanOutfit === out.id;
+                    const isSel = draftOutfit === out.id;
                     return (
                       <button
                         key={out.id}
                         type="button"
-                        onClick={() => updateField({ humanOutfit: out.id })}
+                        onClick={() => {
+                          setDraftOutfit(out.id);
+                          setSavedMsg(false);
+                        }}
                         className={`mc-btn py-2 font-pixel text-[10px] ${
                           isSel ? 'mc-btn-primary' : 'text-on-surface-variant'
                         }`}
@@ -179,13 +305,16 @@ export function PetsScreen({ store, onBack }) {
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {HUMAN_SKIN_PALETTE.map((hex) => {
-                    const isSel = state.humanSkinColor?.toUpperCase() === hex.toUpperCase();
+                    const isSel = draftSkin?.toUpperCase() === hex.toUpperCase();
                     return (
                       <button
                         key={hex}
                         type="button"
                         aria-label={`Tono de piel ${hex}`}
-                        onClick={() => updateField({ humanSkinColor: hex })}
+                        onClick={() => {
+                          setDraftSkin(hex);
+                          setSavedMsg(false);
+                        }}
                         style={{ backgroundColor: hex }}
                         className={`w-7 h-7 ${
                           isSel ? 'border-[3px] border-white' : 'border-2 border-surface-dim'
@@ -198,8 +327,29 @@ export function PetsScreen({ store, onBack }) {
             </>
           )}
         </section>
+
+        {savedMsg && !hasChanges && (
+          <p className="text-center font-body text-body-sm text-success">
+            Cambios guardados en la nube.
+          </p>
+        )}
+
+        {hasChanges && (
+          <button
+            type="button"
+            onClick={handleSave}
+            className="mc-btn mc-btn-primary py-3 font-pixel text-[11px]"
+          >
+            GUARDAR CAMBIOS
+          </button>
+        )}
       </main>
+
+      <UnsavedChangesModal
+        open={showUnsavedModal}
+        onCancel={() => setShowUnsavedModal(false)}
+        onDiscard={onBack}
+      />
     </>
   );
 }
-

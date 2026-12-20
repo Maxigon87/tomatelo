@@ -14,8 +14,10 @@ firebase.initializeApp({
 const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage((payload) => {
-  const title = payload?.notification?.title || 'Axo Hidratación';
-  const body = payload?.notification?.body || '¡Hora de tomar un vaso de agua! 💧';
+  // Si el payload ya trae `notification`, el SDK de FCM la muestra automáticamente con `webpush.notification`.
+  if (payload?.notification) return undefined;
+  const title = payload?.data?.title || 'Axo Hidratación';
+  const body = payload?.data?.body || '¡Hora de tomar un vaso de agua! 💧';
   const url = payload?.data?.url || '/';
 
   return self.registration.showNotification(title, {

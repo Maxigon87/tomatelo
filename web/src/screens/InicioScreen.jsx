@@ -210,7 +210,7 @@ export function InicioScreen({ store }) {
               setPointerX((e.touches[0].clientX - rect.left) / rect.width);
             }}
             onTouchEnd={() => setPointerX(null)}
-            className="relative w-full h-[232px] flex flex-col items-center justify-between py-3 border-[4px] border-surface-container-highest bg-surface-container-lowest overflow-hidden"
+            className="relative w-full h-[272px] flex flex-col items-center justify-between py-3 border-[4px] border-surface-container-highest bg-surface-container-lowest overflow-hidden"
           >
             <PixelWaterCircle
               progress={progressRatio}
@@ -272,9 +272,9 @@ export function InicioScreen({ store }) {
               </span>
             </div>
 
-            {/* Mascota flotante */}
+            {/* Mascota con movimiento libre y articulado */}
             <div
-              className="relative z-20 w-24 h-24 flex items-center justify-center transition-transform duration-500 mt-3"
+              className="relative z-20 w-full h-32 flex items-center justify-center transition-transform duration-500 mt-2"
               style={{
                 transform: shouldFloat
                   ? `translateY(${Math.round((0.5 - progressRatio) * 10)}px)`
@@ -291,7 +291,8 @@ export function InicioScreen({ store }) {
                 humanGender={state.humanGender}
                 humanHairHex={state.humanHairColor}
                 underwater={isInWater}
-                animate={shouldFloat}
+                animate={true}
+                floating={shouldFloat}
               />
             </div>
 

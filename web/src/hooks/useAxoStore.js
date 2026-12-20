@@ -47,6 +47,7 @@ function createSeededState(email = '') {
     streakLives: 2,
     savedDates: [],
     bestStreak: 0,
+    lastLifeRewardStreak: 0,
     remindersEnabled: true,
     wakeTime: '07:30',
     sleepTime: '23:00',
@@ -327,6 +328,20 @@ export function useAxoStore() {
     }
     return Math.max(best, streakDays, Number(state.bestStreak) || 0);
   }, [state.dailyIntakeByDate, state.bestStreak, baseGoalMl, effectiveGoalMl, todayKey, streakDays]);
+
+  // Recompensa automática: +1 escudo cada 7 días seguidos de racha (máx. 3)
+  useEffect(() => {
+    if (!accountUid || cloudSyncedUid !== accountUid) return;
+    const currentMilestone = Math.floor(streakDays / 7);
+    const lastMilestone = Math.floor((Number(state.lastLifeRewardStreak) || 0) / 7);
+    if (currentMilestone > lastMilestone && streakDays >= 7) {
+      setState((prev) => ({
+        ...prev,
+        streakLives: Math.min(3, (Number(prev.streakLives) ?? 2) + 1),
+        lastLifeRewardStreak: streakDays,
+      }));
+    }
+  }, [streakDays, state.lastLifeRewardStreak, accountUid, cloudSyncedUid]);
 
   const nextReminderTime = useMemo(() => {
     if (!state.remindersEnabled) return '--:--';

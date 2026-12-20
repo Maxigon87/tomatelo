@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { PixelSwitch } from '../components/CommonUI';
 import {
   getPushEnvironment,
+  hasLocalPushSubscription,
   enableWebPushAndSave,
   disableWebPushReminders,
   syncReminderSettingsToFirestore,
@@ -13,11 +14,12 @@ export function RecordatoriosScreen({ store, onBack }) {
   const { state, accountEmail, nextReminderTime, updateField } = store;
   const [pushStatusMsg, setPushStatusMsg] = useState('');
   const [savingPush, setSavingPush] = useState(false);
+  const [localSubReady, setLocalSubReady] = useState(() => hasLocalPushSubscription());
   const pushEnv = getPushEnvironment();
+  const isSwitchActive = Boolean(state.remindersEnabled && localSubReady);
 
   const handleToggleReminders = async () => {
-    const nextEnabled = !state.remindersEnabled;
-    updateField({ remindersEnabled: nextEnabled });
+    const nextEnabled = !isSwitchActive;
     setSavingPush(true);
 
     if (nextEnabled) {
@@ -29,8 +31,11 @@ export function RecordatoriosScreen({ store, onBack }) {
         petName: store.petDisplayName,
         petType: state.petType,
       });
+      setLocalSubReady(Boolean(res.ok));
+      updateField({ remindersEnabled: Boolean(res.ok) });
       setPushStatusMsg(res.message);
     } else {
+      updateField({ remindersEnabled: false });
       const res = await disableWebPushReminders(accountEmail);
       setPushStatusMsg(res.message);
     }
@@ -90,19 +95,23 @@ export function RecordatoriosScreen({ store, onBack }) {
             </span>
           </div>
           <PixelSwitch
-            checked={state.remindersEnabled}
+            checked={isSwitchActive}
             onChange={handleToggleReminders}
           />
         </div>
 
-        {(pushStatusMsg || (pushEnv.isIOS && !pushEnv.isStandalone)) && (
+        {(pushStatusMsg || (pushEnv.isIOS && !pushEnv.isStandalone) || (!localSubReady && state.remindersEnabled)) && (
           <div className="mc-panel-low p-3.5 flex flex-col gap-1.5 border-secondary">
             <span className="font-pixel text-[10px] text-secondary">
-              Web Push en iPhone (PWA)
+              {pushEnv.isIOS && !pushEnv.isStandalone
+                ? 'Web Push en iPhone (PWA)'
+                : 'Notificaciones en este dispositivo'}
             </span>
             <p className="font-body text-body-sm text-on-surface-variant">
               {pushStatusMsg ||
-                'Para recibir avisos con la app cerrada: Safari → Compartir → "Agregar a inicio" y abrila desde el ícono.'}
+                (pushEnv.isIOS && !pushEnv.isStandalone
+                  ? 'Para recibir avisos con la app cerrada: Safari → Compartir → "Agregar a inicio" y abrila desde el ícono.'
+                  : 'Activá el interruptor arriba para dar permiso y vincular las notificaciones en este teléfono o navegador.')}
             </p>
           </div>
         )}

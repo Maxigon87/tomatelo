@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { UnsavedChangesModal } from '../components/UnsavedChangesModal';
+import { hasLocalPushSubscription, syncReminderSettingsToFirestore } from '../utils/webPush';
 import {
   AxoSprite,
   PET_CATALOG,
@@ -54,6 +55,10 @@ export function PetsScreen({ store, onBack }) {
   };
 
   const handleSave = () => {
+    const nextPetName =
+      draftType === 'human'
+        ? state.userName || 'Sofía'
+        : PET_CATALOG.find((p) => p.id === draftType)?.name || 'Axo';
     updateField({
       petType: draftType,
       petPrimaryColor: draftPrimary,
@@ -63,6 +68,17 @@ export function PetsScreen({ store, onBack }) {
       humanGender: draftGender,
       humanHairColor: draftHair,
     });
+    if (state.remindersEnabled && store.accountEmail && hasLocalPushSubscription()) {
+      syncReminderSettingsToFirestore({
+        email: store.accountEmail,
+        remindersEnabled: true,
+        wakeTime: state.wakeTime,
+        sleepTime: state.sleepTime,
+        reminderFrequency: state.reminderFrequency,
+        petName: nextPetName,
+        petType: draftType,
+      }).catch(() => {});
+    }
     setSavedMsg(true);
   };
 

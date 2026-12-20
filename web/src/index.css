@@ -270,11 +270,222 @@
 }
 
 @keyframes petDizzyFall {
-  0% { transform: rotate(0deg) translateY(0); }
-  14% { transform: rotate(90deg) translateY(8px); }
-  78% { transform: rotate(90deg) translateY(8px); }
-  100% { transform: rotate(0deg) translateY(0); }
+  0% {
+    transform: translate(0px, 0px) rotate(0deg) scale(1, 1);
+    animation-timing-function: cubic-bezier(0.2, 0.85, 0.4, 1);
+  }
+  8% {
+    transform: translate(-6px, -18px) rotate(-18deg) scale(0.92, 1.1);
+    animation-timing-function: cubic-bezier(0.55, 0.05, 0.85, 0.35);
+  }
+  16% {
+    transform: translate(8px, -10px) rotate(42deg) scale(0.96, 1.04);
+    animation-timing-function: cubic-bezier(0.7, 0, 1, 0.7);
+  }
+  23% {
+    transform: translate(18px, 14px) rotate(93deg) scale(1.18, 0.8);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  30% {
+    transform: translate(21px, 4px) rotate(81deg) scale(0.95, 1.06);
+    animation-timing-function: cubic-bezier(0.6, 0.05, 0.9, 0.5);
+  }
+  37% {
+    transform: translate(23px, 14px) rotate(92deg) scale(1.09, 0.9);
+    animation-timing-function: ease-out;
+  }
+  42% {
+    transform: translate(24px, 11px) rotate(88deg) scale(0.99, 1.01);
+  }
+  47%, 73% {
+    transform: translate(24px, 14px) rotate(90deg) scale(1.02, 0.98);
+  }
+  77% {
+    transform: translate(21px, 14px) rotate(82deg) scale(1, 1);
+  }
+  82% {
+    transform: translate(24px, 13px) rotate(93deg) scale(1.04, 0.96);
+  }
+  90% {
+    transform: translate(8px, 5px) rotate(26deg) scale(1.1, 0.9);
+    animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1.1);
+  }
+  96% {
+    transform: translate(-2px, -6px) rotate(-5deg) scale(0.96, 1.06);
+  }
+  100% {
+    transform: translate(0px, 0px) rotate(0deg) scale(1, 1);
+  }
 }
+
+@keyframes petHitRecoil {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1, 1); }
+  22% { transform: translate(-7px, -4px) rotate(-11deg) scale(1.12, 0.88); }
+  48% { transform: translate(5px, 1px) rotate(7deg) scale(0.95, 1.05); }
+  74% { transform: translate(-3px, 0) rotate(-4deg) scale(1.02, 0.98); }
+  100% { transform: translate(0, 0) rotate(0deg) scale(1, 1); }
+}
+
+@keyframes dizzyStarOrbit {
+  0% { transform: translate(-18px, 0px) scale(0.85); opacity: 0.7; z-index: 10; }
+  25% { transform: translate(0px, 5px) scale(1.15); opacity: 1; z-index: 30; }
+  50% { transform: translate(18px, 0px) scale(0.85); opacity: 0.7; z-index: 10; }
+  75% { transform: translate(0px, -5px) scale(0.65); opacity: 0.45; z-index: 5; }
+  100% { transform: translate(-18px, 0px) scale(0.85); opacity: 0.7; z-index: 10; }
+}
+
+@keyframes koDustPuff {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
+  20% { opacity: 0.9; transform: translate(var(--dx, 14px), -4px) scale(1.1); }
+  100% { opacity: 0; transform: translate(var(--dx2, 26px), -14px) scale(1.6); }
+}
+
+/* Articulación esquelética SVG 64x64 */
+.svg-bone {
+  transform-box: view-box;
+}
+
+@keyframes rigBreathe {
+  0%, 100% { transform: scale(1, 1) translateY(0px); }
+  50% { transform: scale(1.025, 0.975) translateY(0.7px); }
+}
+@keyframes rigBreatheSleep {
+  0%, 100% { transform: scale(1, 1) translateY(0px); }
+  50% { transform: scale(1.04, 0.96) translateY(1.1px); }
+}
+@keyframes rigHeadIdle {
+  0%, 100% { transform: rotate(-2deg) translateY(0px); }
+  50% { transform: rotate(2.4deg) translateY(-0.8px); }
+}
+@keyframes rigArmIdleL {
+  0%, 100% { transform: rotate(9deg); }
+  50% { transform: rotate(-11deg); }
+}
+@keyframes rigArmIdleR {
+  0%, 100% { transform: rotate(-9deg); }
+  50% { transform: rotate(12deg); }
+}
+@keyframes rigArmWalkL {
+  0%, 100% { transform: rotate(24deg) translateY(-1px); }
+  50% { transform: rotate(-24deg) translateY(0.5px); }
+}
+@keyframes rigArmWalkR {
+  0%, 100% { transform: rotate(-24deg) translateY(0.5px); }
+  50% { transform: rotate(24deg) translateY(-1px); }
+}
+@keyframes rigArmWave {
+  0%, 100% { transform: rotate(-36deg) translateY(-2px); }
+  50% { transform: rotate(-72deg) translateY(-3px); }
+}
+@keyframes rigLegIdleL {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-1px) rotate(4deg); }
+}
+@keyframes rigLegIdleR {
+  0%, 100% { transform: translateY(-1px) rotate(-4deg); }
+  50% { transform: translateY(0px) rotate(0deg); }
+}
+@keyframes rigLegWalkL {
+  0%, 100% { transform: rotate(-24deg) translateY(-2px); }
+  50% { transform: rotate(20deg) translateY(0.5px); }
+}
+@keyframes rigLegWalkR {
+  0%, 100% { transform: rotate(20deg) translateY(0.5px); }
+  50% { transform: rotate(-24deg) translateY(-2px); }
+}
+@keyframes rigTailWag {
+  0%, 100% { transform: rotate(-15deg); }
+  50% { transform: rotate(19deg); }
+}
+@keyframes rigEarL {
+  0%, 82%, 100% { transform: rotate(0deg); }
+  88% { transform: rotate(-11deg); }
+  94% { transform: rotate(4deg); }
+}
+@keyframes rigEarR {
+  0%, 40%, 100% { transform: rotate(0deg); }
+  47% { transform: rotate(11deg); }
+  54% { transform: rotate(-4deg); }
+}
+@keyframes rigDiskPulse {
+  0%, 100% { transform: rotate(-5deg) scaleX(1) scaleY(1); }
+  50% { transform: rotate(5deg) scaleX(1.06) scaleY(0.88); }
+}
+@keyframes rigOrbit360 {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* Animaciones de nado y flotación bajo el agua */
+@keyframes rigSwimFloat {
+  0%, 100% { transform: translateY(-2px) rotate(-2.5deg) scale(1.01, 0.99); }
+  50% { transform: translateY(2.2px) rotate(2.5deg) scale(0.99, 1.01); }
+}
+@keyframes rigArmTreadL {
+  0%, 100% { transform: rotate(26deg) translateY(-1px); }
+  50% { transform: rotate(52deg) translateY(1px); }
+}
+@keyframes rigArmTreadR {
+  0%, 100% { transform: rotate(-26deg) translateY(-1px); }
+  50% { transform: rotate(-52deg) translateY(1px); }
+}
+@keyframes rigArmSwimL {
+  0%, 100% { transform: rotate(16deg) translateY(-1.5px); }
+  50% { transform: rotate(68deg) translateY(1.5px); }
+}
+@keyframes rigArmSwimR {
+  0%, 100% { transform: rotate(-68deg) translateY(1.5px); }
+  50% { transform: rotate(-16deg) translateY(-1.5px); }
+}
+@keyframes rigLegTreadL {
+  0%, 100% { transform: rotate(-8deg) translateY(0px); }
+  50% { transform: rotate(12deg) translateY(1px); }
+}
+@keyframes rigLegTreadR {
+  0%, 100% { transform: rotate(12deg) translateY(1px); }
+  50% { transform: rotate(-8deg) translateY(0px); }
+}
+@keyframes rigLegSwimL {
+  0%, 100% { transform: rotate(-17deg) translateY(-1px); }
+  50% { transform: rotate(19deg) translateY(1.5px); }
+}
+@keyframes rigLegSwimR {
+  0%, 100% { transform: rotate(19deg) translateY(1.5px); }
+  50% { transform: rotate(-17deg) translateY(-1px); }
+}
+@keyframes rigTailSwim {
+  0%, 100% { transform: rotate(-11deg); }
+  50% { transform: rotate(13deg); }
+}
+
+.rig-breathe { animation: rigBreathe 1.9s ease-in-out infinite; }
+.rig-breathe-sleep { animation: rigBreatheSleep 3.2s ease-in-out infinite; }
+.rig-swim-float { animation: rigSwimFloat 2.3s ease-in-out infinite; }
+.rig-head { animation: rigHeadIdle 2.4s ease-in-out infinite; }
+.rig-arm-l { animation: rigArmIdleL 1.6s ease-in-out infinite; }
+.rig-arm-r { animation: rigArmIdleR 1.6s ease-in-out infinite; }
+.rig-arm-walk-l { animation: rigArmWalkL 0.48s ease-in-out infinite; }
+.rig-arm-walk-r { animation: rigArmWalkR 0.48s ease-in-out infinite; }
+.rig-arm-tread-l { animation: rigArmTreadL 1.4s ease-in-out infinite; }
+.rig-arm-tread-r { animation: rigArmTreadR 1.4s ease-in-out infinite; }
+.rig-arm-swim-l { animation: rigArmSwimL 0.78s ease-in-out infinite; }
+.rig-arm-swim-r { animation: rigArmSwimR 0.78s ease-in-out infinite; }
+.rig-arm-wave { animation: rigArmWave 0.34s ease-in-out infinite; }
+.rig-leg-l { animation: rigLegIdleL 1.8s ease-in-out infinite; }
+.rig-leg-r { animation: rigLegIdleR 1.8s ease-in-out infinite; }
+.rig-leg-walk-l { animation: rigLegWalkL 0.46s ease-in-out infinite; }
+.rig-leg-walk-r { animation: rigLegWalkR 0.46s ease-in-out infinite; }
+.rig-leg-tread-l { animation: rigLegTreadL 1.55s ease-in-out infinite; }
+.rig-leg-tread-r { animation: rigLegTreadR 1.55s ease-in-out infinite; }
+.rig-leg-swim-l { animation: rigLegSwimL 0.72s ease-in-out infinite; }
+.rig-leg-swim-r { animation: rigLegSwimR 0.72s ease-in-out infinite; }
+.rig-tail { animation: rigTailWag 0.85s ease-in-out infinite; }
+.rig-tail-fast { animation: rigTailWag 0.38s ease-in-out infinite; }
+.rig-tail-swim { animation: rigTailSwim 1.15s ease-in-out infinite; }
+.rig-ear-l { animation: rigEarL 3.4s ease-in-out infinite; }
+.rig-ear-r { animation: rigEarR 3.8s ease-in-out infinite; }
+.rig-disk { animation: rigDiskPulse 1.5s ease-in-out infinite; }
+.rig-orbit { animation: rigOrbit360 3.6s linear infinite; }
 
 @keyframes confettiFall {
   0% { opacity: 1; transform: translateY(-8px) scale(1); }
@@ -287,16 +498,24 @@
   100% { opacity: 0; transform: translateY(-26px) scale(0.8); }
 }
 
-.pet-anim-droplet { animation: petSquash 650ms steps(8, end); }
-.pet-anim-cat { animation: petHop 650ms steps(8, end); }
-.pet-anim-dog { animation: petDogShake 700ms steps(8, end); }
-.pet-anim-human { animation: petHop 600ms steps(8, end); }
-.pet-anim-crocodile { animation: petSnap 600ms steps(6, end); }
-.pet-anim-blackhole { animation: petVortexSpin 750ms linear; }
-.pet-anim-star { animation: petStarSpin 700ms linear; }
-.pet-anim-moon { animation: petMoonSway 850ms ease-in-out; }
-.pet-anim-dizzy { animation: petDizzyFall 2400ms cubic-bezier(0.22, 1, 0.36, 1); }
-.pet-particle-float { animation: petParticleFloat 700ms steps(8, end) forwards; }
+.pet-anim-droplet { animation: petSquash 520ms ease-out; }
+.pet-anim-cat { animation: petHop 520ms ease-out; }
+.pet-anim-dog { animation: petDogShake 560ms ease-out; }
+.pet-anim-human { animation: petHop 500ms ease-out; }
+.pet-anim-crocodile { animation: petSnap 520ms ease-out; }
+.pet-anim-blackhole { animation: petVortexSpin 650ms ease-in-out; }
+.pet-anim-star { animation: petStarSpin 620ms ease-in-out; }
+.pet-anim-moon { animation: petMoonSway 720ms ease-in-out; }
+.pet-anim-hit { animation: petHitRecoil 340ms cubic-bezier(0.22, 1, 0.36, 1); }
+.pet-anim-dizzy {
+  transform-origin: 50% 82%;
+  animation: petDizzyFall 3000ms forwards;
+}
+.dizzy-star-1 { animation: dizzyStarOrbit 1.05s linear infinite; }
+.dizzy-star-2 { animation: dizzyStarOrbit 1.05s linear infinite -0.35s; }
+.dizzy-star-3 { animation: dizzyStarOrbit 1.05s linear infinite -0.7s; }
+.ko-dust { animation: koDustPuff 650ms ease-out forwards; }
+.pet-particle-float { animation: petParticleFloat 700ms ease-out forwards; }
 .confetti-fall { animation: confettiFall 1450ms ease-in forwards; }
 
 /* Modo claro suave cuando html no tiene .dark */

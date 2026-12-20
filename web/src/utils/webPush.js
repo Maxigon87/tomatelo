@@ -1,9 +1,11 @@
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { getToken } from 'firebase/messaging';
+import { getToken, onMessage } from 'firebase/messaging';
 import { db, VAPID_KEY, getFirebaseMessagingIfSupported } from '../firebase';
 
 const COLLECTION = 'web_push_subscriptions';
 const TOKEN_STORAGE_KEY = 'axo_fcm_token_v1';
+
+let foregroundAttached = false;
 
 function buildSubDocId(email) {
   const clean = (email || 'anon').trim().toLowerCase();
@@ -15,13 +17,52 @@ export function getPushEnvironment() {
     return { supported: false, isIOS: false, isStandalone: false, permission: 'default' };
   }
   const ua = window.navigator.userAgent || '';
-  const isIOS = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
+  const isIOS =
+    (/iPad|iPhone|iPod/.test(ua) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) &&
+    !window.MSStream;
   const isStandalone =
     window.matchMedia?.('(display-mode: standalone)').matches ||
     window.navigator.standalone === true;
-  const supported = 'serviceWorker' in navigator && 'Notification' in window;
-  const permission = supported ? Notification.permission : 'unsupported';
+  const supported =
+    'serviceWorker' in navigator && 'Notification' in window && 'PushManager' in window;
+  const permission = 'Notification' in window ? Notification.permission : 'unsupported';
   return { supported, isIOS, isStandalone, permission };
+}
+
+export function hasLocalPushSubscription() {
+  try {
+    const env = getPushEnvironment();
+    return env.permission === 'granted' && Boolean(localStorage.getItem(TOKEN_STORAGE_KEY));
+  } catch {
+    return false;
+  }
+}
+
+export async function attachForegroundPushHandler() {
+  if (foregroundAttached) return;
+  try {
+    const messaging = await getFirebaseMessagingIfSupported();
+    if (!messaging) return;
+    foregroundAttached = true;
+    onMessage(messaging, async (payload) => {
+      if (Notification.permission !== 'granted') return;
+      const title = payload?.notification?.title || 'Axo Hidratación';
+      const body = payload?.notification?.body || '¡Hora de tomar un vaso de agua! 💧';
+      const reg = await navigator.serviceWorker?.ready;
+      if (reg?.showNotification) {
+        reg.showNotification(title, {
+          body,
+          icon: '/icons/Icon-192.png',
+          badge: '/icons/Icon-192.png',
+          tag: 'axo-hydration-reminder',
+          data: { url: payload?.data?.url || '/' },
+        });
+      }
+    });
+  } catch {
+    // Ignorar en navegadores sin soporte
+  }
 }
 
 export function getBrowserTimezone() {
@@ -83,19 +124,30 @@ export async function enableWebPushAndSave({
   petType,
 }) {
   const env = getPushEnvironment();
+  if (env.isIOS && !env.isStandalone) {
+    return {
+      ok: false,
+      permission: env.permission,
+      message:
+        'En iPhone/iPad primero agregá la web a inicio (Safari → Compartir → "Agregar a inicio") y abrila desde ese ícono.',
+    };
+  }
+
   if (!env.supported) {
     return {
       ok: false,
       permission: env.permission,
-      message: env.isIOS
-        ? 'En iPhone: abrí Safari → Compartir → "Agregar a inicio" y abrila desde ese ícono.'
-        : 'Este navegador no soporta notificaciones push.',
+      message: 'Este navegador no soporta notificaciones Web Push (asegurate de abrirla con HTTPS).',
     };
   }
 
   try {
-    const registration = await navigator.serviceWorker.register('/sw.js');
-    const permission = await Notification.requestPermission();
+    // CRÍTICO en iOS Safari: pedir permiso ANTES de cualquier otro await para no perder el gesto del usuario
+    const permission =
+      Notification.permission === 'granted'
+        ? 'granted'
+        : await Notification.requestPermission();
+
     if (permission !== 'granted') {
       await syncReminderSettingsToFirestore({
         email,
@@ -103,13 +155,18 @@ export async function enableWebPushAndSave({
         wakeTime,
         sleepTime,
         reminderFrequency,
+        petName,
+        petType,
       });
       return {
         ok: false,
         permission,
-        message: 'Permiso denegado. Habilitalo desde los ajustes del sistema.',
+        message: 'Permiso denegado. Habilitalo desde los ajustes de notificaciones del teléfono.',
       };
     }
+
+    await navigator.serviceWorker.register('/sw.js');
+    const readyRegistration = await navigator.serviceWorker.ready;
 
     const messaging = await getFirebaseMessagingIfSupported();
     if (!messaging) {
@@ -122,18 +179,19 @@ export async function enableWebPushAndSave({
 
     const fcmToken = await getToken(messaging, {
       vapidKey: VAPID_KEY,
-      serviceWorkerRegistration: registration,
+      serviceWorkerRegistration: readyRegistration,
     });
 
     if (!fcmToken) {
       return {
         ok: false,
         permission,
-        message: 'No se pudo obtener el token FCM.',
+        message: 'No se pudo obtener el token FCM del dispositivo.',
       };
     }
 
     localStorage.setItem(TOKEN_STORAGE_KEY, fcmToken);
+    attachForegroundPushHandler();
 
     await syncReminderSettingsToFirestore({
       email,
@@ -150,7 +208,7 @@ export async function enableWebPushAndSave({
       ok: true,
       permission,
       token: fcmToken,
-      message: 'Notificaciones push activadas y guardadas en Firebase.',
+      message: '¡Listo! Este dispositivo quedó vinculado para recibir notificaciones push.',
     };
   } catch (e) {
     return {

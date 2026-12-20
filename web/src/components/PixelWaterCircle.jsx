@@ -19,9 +19,9 @@ export function PixelWaterCircle({
   useEffect(() => {
     const handleOrientation = (e) => {
       if (typeof e.gamma !== 'number') return;
-      // gamma: inclinación lateral (-90 a 90). Limitamos a +/-45 grados.
+      // gamma: inclinación lateral (-90 a 90). Invertimos signo para que el agua siga la gravedad real.
       const clampedGamma = Math.max(-45, Math.min(45, e.gamma));
-      const normalized = clampedGamma / 45; // -1 a 1
+      const normalized = -clampedGamma / 45; // -1 a 1
       setTiltSlope((prev) => prev * 0.75 + normalized * 0.25);
     };
     window.addEventListener('deviceorientation', handleOrientation);

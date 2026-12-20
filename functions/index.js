@@ -149,6 +149,9 @@ exports.sendHydrationWebPushReminders = onSchedule(
             headers: {
               Urgency: 'high',
             },
+            fcmOptions: {
+              link: '/',
+            },
             notification: {
               title: chosen.title,
               body: chosen.body,

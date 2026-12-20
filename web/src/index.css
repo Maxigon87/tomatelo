@@ -132,6 +132,21 @@
   animation: pixelDropIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes heatGlowBreathe {
+  0%, 100% {
+    border-color: rgba(255, 185, 87, 0.45);
+    box-shadow: 0 0 8px rgba(255, 185, 87, 0.14);
+  }
+  50% {
+    border-color: rgba(255, 185, 87, 0.9);
+    box-shadow: 0 0 22px rgba(255, 185, 87, 0.36);
+  }
+}
+
+.heat-glow-breathe {
+  animation: heatGlowBreathe 2.8s ease-in-out infinite;
+}
+
 @keyframes pixelBubbleRise {
   0% {
     transform: translateY(104vh);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { StreakBadge, ThemeToggleButton } from '../components/CommonUI';
 import { formatDateKey } from '../hooks/useAxoStore';
+import { triggerScreenEntrySplash } from '../utils/pixelWaterSplash';
 
 const SHORT_MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const FULL_MONTHS = [
@@ -21,6 +22,10 @@ const DAY_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
 export function HistorialScreen({ store }) {
   const { state, baseGoalMl, effectiveGoalMl, streakDays, bestStreakDays, setDayIntake } = store;
+
+  useEffect(() => {
+    triggerScreenEntrySplash();
+  }, []);
 
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());

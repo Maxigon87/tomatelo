@@ -3,7 +3,7 @@ import { InteractivePet } from '../components/InteractivePet';
 import { PixelWaterCircle } from '../components/PixelWaterCircle';
 import { StreakBadge, PixelSwitch, ThemeToggleButton } from '../components/CommonUI';
 import { StreakModal } from '../components/StreakModal';
-import { triggerPixelWaterSplash, triggerHeartBurst, triggerScreenEntrySplash } from '../utils/pixelWaterSplash';
+import { triggerPixelWaterSplash, triggerHeartBurst } from '../utils/pixelWaterSplash';
 
 function formatSpanishDate(dt) {
   const weekdays = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
@@ -171,10 +171,6 @@ export function InicioScreen({ store }) {
 
   const logs = Array.isArray(state.todayLogs) ? state.todayLogs : [];
 
-  useEffect(() => {
-    triggerScreenEntrySplash();
-  }, []);
-
   return (
     <>
       <header className="pixel-drop-in flex items-center justify-between gap-gutter-md">
@@ -259,18 +255,6 @@ export function InicioScreen({ store }) {
                 {undoFlash ? '!' : 'Z z z'}
               </span>
             )}
-
-            {/* Línea horizontal punteada al 80% */}
-            <div
-              aria-hidden="true"
-              className="absolute left-0 right-0 z-10 flex items-center pointer-events-none opacity-65"
-              style={{ top: '20%' }}
-            >
-              <div className="flex-1 border-t border-dashed border-outline-variant/60" />
-              <span className="px-1.5 py-0.5 bg-surface/80 font-pixel text-[8px] text-on-surface-variant">
-                80% RACHA ⭐
-              </span>
-            </div>
 
             {/* Mascota con movimiento libre y articulado */}
             <div
@@ -384,10 +368,18 @@ export function InicioScreen({ store }) {
 
         {/* Toggle rápido: Día caluroso / Entrené */}
         <section aria-label="Ajuste de meta por calor o ejercicio" className="w-full">
-          <div className="mc-panel flex items-center justify-between gap-4 px-3.5 py-3 w-full">
+          <div
+            className={`mc-panel flex items-center justify-between gap-4 px-3.5 py-3 w-full transition-all duration-300 ${
+              state.heatActiveToday ? 'heat-glow-breathe' : ''
+            }`}
+          >
             <div className="flex items-center gap-3">
               <span
-                className="inline-flex items-center justify-center w-9 h-9 bg-surface-container-high border-2 border-outline-variant text-tertiary shrink-0"
+                className={`inline-flex items-center justify-center w-9 h-9 bg-surface-container-high border-2 text-tertiary shrink-0 transition-all duration-300 ${
+                  state.heatActiveToday
+                    ? 'border-tertiary/70 shadow-[0_0_10px_rgba(255,185,87,0.28)]'
+                    : 'border-outline-variant'
+                }`}
                 aria-hidden="true"
               >
                 <span className="material-symbols-outlined text-title-md">wb_sunny</span>

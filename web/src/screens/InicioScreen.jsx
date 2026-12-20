@@ -54,7 +54,20 @@ export function InicioScreen({ store }) {
   const [customPhraseIdx, setCustomPhraseIdx] = useState(null);
   const [fishCaught, setFishCaught] = useState(false);
   const [undoFlash, setUndoFlash] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const historySectionRef = useRef(null);
   const prevPctRef = useRef(progressPercent);
+
+  useEffect(() => {
+    if (!historyOpen) return;
+    const handleOutside = (e) => {
+      if (historySectionRef.current && !historySectionRef.current.contains(e.target)) {
+        setHistoryOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handleOutside);
+    return () => document.removeEventListener('pointerdown', handleOutside);
+  }, [historyOpen]);
 
   useEffect(() => {
     const prev = prevPctRef.current;
@@ -398,52 +411,87 @@ export function InicioScreen({ store }) {
           </div>
         </section>
 
-        {/* Bloque HOY • HISTORIAL */}
-        <section aria-label="Historial de hoy" className="w-full flex flex-col gap-2">
-          <div className="flex items-center gap-1.5">
-            <span className="material-symbols-outlined text-primary text-[16px]" aria-hidden="true">
-              water_drop
-            </span>
-            <h2 className="font-pixel text-[11px] text-on-surface">HOY • HISTORIAL</h2>
-          </div>
+        {/* Bloque HOY • HISTORIAL (desplegable) */}
+        <section
+          ref={historySectionRef}
+          aria-label="Historial de hoy"
+          className="w-full flex flex-col gap-2"
+        >
+          <button
+            type="button"
+            onClick={() => setHistoryOpen((o) => !o)}
+            aria-expanded={historyOpen}
+            className="mc-panel px-3.5 py-2.5 w-full flex items-center justify-between gap-2 cursor-pointer"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="material-symbols-outlined text-primary text-[16px]" aria-hidden="true">
+                water_drop
+              </span>
+              <h2 className="font-pixel text-[11px] text-on-surface">HOY • HISTORIAL</h2>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
+                {logs.length === 0
+                  ? 'Sin tomas'
+                  : logs.length === 1
+                  ? '1 toma'
+                  : `${logs.length} tomas`}
+              </span>
+              <span
+                className="material-symbols-outlined text-[18px] text-on-surface-variant transition-transform duration-200"
+                style={{ transform: historyOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
+                aria-hidden="true"
+              >
+                expand_more
+              </span>
+            </div>
+          </button>
 
-          <div className="mc-panel p-3 flex flex-col gap-2">
-            {logs.length === 0 ? (
-              <p className="font-body text-body-sm text-on-surface-variant text-center py-1">
-                Aún no registraste tomas hoy
-              </p>
-            ) : (
-              [...logs]
-                .map((log, originalIdx) => ({ ...log, originalIdx }))
-                .reverse()
-                .slice(0, 8)
-                .map((log) => (
-                  <div
-                    key={`${log.originalIdx}-${log.time}`}
-                    className="flex items-center justify-between gap-2 py-1.5 border-b border-outline-variant/40 last:border-b-0"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="material-symbols-outlined text-[16px] text-primary shrink-0"
-                        aria-hidden="true"
+          <div
+            className={`grid transition-all duration-300 ease-in-out ${
+              historyOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+            }`}
+          >
+            <div className="overflow-hidden">
+              <div className="mc-panel p-3 flex flex-col gap-2">
+                {logs.length === 0 ? (
+                  <p className="font-body text-body-sm text-on-surface-variant text-center py-1">
+                    Aún no registraste tomas hoy
+                  </p>
+                ) : (
+                  [...logs]
+                    .map((log, originalIdx) => ({ ...log, originalIdx }))
+                    .reverse()
+                    .slice(0, 8)
+                    .map((log) => (
+                      <div
+                        key={`${log.originalIdx}-${log.time}`}
+                        className="flex items-center justify-between gap-2 py-1.5 border-b border-outline-variant/40 last:border-b-0"
                       >
-                        {getVesselIcon(log.label)}
-                      </span>
-                      <span className="font-mono text-mono-sm text-on-surface truncate tabular-nums">
-                        {log.time} • {log.label} +{log.ml} ml
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      aria-label="Eliminar toma"
-                      onClick={() => removeLogAt(log.originalIdx)}
-                      className="text-on-surface-variant hover:text-on-surface px-1.5 font-mono text-[14px]"
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))
-            )}
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="material-symbols-outlined text-[16px] text-primary shrink-0"
+                            aria-hidden="true"
+                          >
+                            {getVesselIcon(log.label)}
+                          </span>
+                          <span className="font-mono text-mono-sm text-on-surface truncate tabular-nums">
+                            {log.time} • {log.label} +{log.ml} ml
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          aria-label="Eliminar toma"
+                          onClick={() => removeLogAt(log.originalIdx)}
+                          className="text-on-surface-variant hover:text-on-surface px-1.5 font-mono text-[14px]"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))
+                )}
+              </div>
+            </div>
           </div>
         </section>
       </main>

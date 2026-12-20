@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { BottomNav } from './components/CommonUI';
 import { PixelWaterBubbles } from './components/PixelWaterBubbles';
 import { triggerSingleTapBubble } from './utils/pixelWaterSplash';
@@ -20,6 +20,11 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('inicio');
   const [settingsPage, setSettingsPage] = useState('menu'); // 'menu' | 'pets' | 'water' | 'reminders' | 'profile'
   const [slideDir, setSlideDir] = useState('right');
+
+  useEffect(() => {
+    setActiveTab('inicio');
+    setSettingsPage('menu');
+  }, [store.isAuthenticated]);
 
   if (!store.isAuthenticated) {
     return <AuthScreen store={store} />;
@@ -71,9 +76,8 @@ export default function App() {
       <PixelWaterBubbles />
       <div
         key={viewKey}
-        className={`relative z-10 flex flex-col gap-gutter-xl ${
-          slideDir === 'right' ? 'screen-anim-right' : 'screen-anim-left'
-        }`}
+        className={`relative z-10 flex flex-col gap-gutter-xl ${slideDir === 'right' ? 'screen-anim-right' : 'screen-anim-left'
+          }`}
       >
         {activeTab === 'inicio' && <InicioScreen store={store} />}
         {activeTab === 'historial' && <HistorialScreen store={store} />}

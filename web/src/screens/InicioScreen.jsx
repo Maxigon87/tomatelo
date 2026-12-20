@@ -282,7 +282,7 @@ export function InicioScreen({ store }) {
               }}
             >
               <InteractivePet
-                mood={mood}
+                mood={isSleepTime ? 'sleep' : mood}
                 petType={state.petType}
                 primaryHex={state.petPrimaryColor}
                 secondaryHex={state.petSecondaryColor}
@@ -295,7 +295,7 @@ export function InicioScreen({ store }) {
               />
             </div>
 
-            {/* Contador 1.0 / 3.0 L + línea dinámica */}
+            {/* Contador 1.0 / 3.0 L */}
             <div className="relative z-20 flex flex-col items-center gap-1 px-3">
               <div className="inline-flex items-baseline gap-1 px-3 py-0.5 bg-surface/85 border-2 border-outline-variant/80">
                 <span className="font-mono text-mono-lg text-on-surface tabular-nums">
@@ -305,9 +305,6 @@ export function InicioScreen({ store }) {
                   / {(effectiveGoalMl / 1000).toFixed(1)} L
                 </span>
               </div>
-              <span className="px-2 py-0.5 bg-surface/75 font-body text-[11px] font-semibold text-on-surface-variant tabular-nums">
-                {subCounterText}
-              </span>
             </div>
           </div>
 

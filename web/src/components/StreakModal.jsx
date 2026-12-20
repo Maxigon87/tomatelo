@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+
 export function StreakModal({ open, onClose, store }) {
   if (!open) return null;
   const { streakDays, bestStreakDays, streakLives, savedDates } = store;
@@ -15,11 +17,11 @@ export function StreakModal({ open, onClose, store }) {
     nextGoal = 20;
   }
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-5"
     >
       <div className="mc-panel w-full max-w-[340px] p-5 flex flex-col gap-4 screen-anim-right">
         <div className="flex items-center justify-between">
@@ -74,7 +76,8 @@ export function StreakModal({ open, onClose, store }) {
           ENTENDIDO
         </button>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

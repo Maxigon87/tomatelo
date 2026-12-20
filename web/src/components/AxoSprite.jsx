@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+
 export const PET_CATALOG = [
   { id: 'droplet', label: 'Gotita', defaultHex: '#22D3EE', name: 'Axo' },
   { id: 'cat', label: 'Gato', defaultHex: '#FFB957', name: 'Michi' },
@@ -50,6 +52,36 @@ export function AxoSprite({
   underwater = false,
   animate = true,
 }) {
+  const [isBlinking, setIsBlinking] = useState(false);
+  const [animFrame, setAnimFrame] = useState(0);
+
+  useEffect(() => {
+    if (!animate || mood === 'sleep') {
+      setIsBlinking(false);
+      return;
+    }
+    let blinkTimeout;
+    const interval = setInterval(() => {
+      setIsBlinking(true);
+      blinkTimeout = setTimeout(() => setIsBlinking(false), 140);
+    }, 3200);
+    return () => {
+      clearInterval(interval);
+      clearTimeout(blinkTimeout);
+    };
+  }, [animate, mood]);
+
+  useEffect(() => {
+    if (!animate || mood === 'sleep') {
+      setAnimFrame(0);
+      return;
+    }
+    const interval = setInterval(() => {
+      setAnimFrame((f) => (f + 1) % 4);
+    }, 450);
+    return () => clearInterval(interval);
+  }, [animate, mood]);
+
   const base = mood === 'thirsty' ? adjustHex(primaryHex, -45) : primaryHex;
   const light = adjustHex(base, 54);
   const dark = adjustHex(base, -56);
@@ -89,7 +121,16 @@ export function AxoSprite({
   };
 
   const drawCuteEyesAndMouth = (lx, rx, ey, my, faceCol = eye) => {
-    if (mood === 'thirsty') {
+    if (mood === 'sleep' || isBlinking) {
+      // Ojos cerrados durmiendo o pestañeando
+      px(lx, ey + 1, 3, 1, faceCol);
+      px(rx - 1, ey + 1, 3, 1, faceCol);
+      if (mood === 'sleep') {
+        px(Math.floor((lx + rx) / 2) + 1, my, 2, 1, faceCol);
+      } else {
+        px(Math.floor((lx + rx) / 2), my, 4, 1, faceCol);
+      }
+    } else if (mood === 'thirsty') {
       px(lx, ey + 1, 3, 1, faceCol);
       px(rx - 1, ey + 1, 3, 1, faceCol);
       px(Math.floor((lx + rx) / 2), my + 1, 4, 1, faceCol);

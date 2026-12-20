@@ -3,7 +3,7 @@ import { InteractivePet } from '../components/InteractivePet';
 import { PixelWaterCircle } from '../components/PixelWaterCircle';
 import { StreakBadge, PixelSwitch, ThemeToggleButton } from '../components/CommonUI';
 import { StreakModal } from '../components/StreakModal';
-import { triggerPixelWaterSplash, triggerHeartBurst } from '../utils/pixelWaterSplash';
+import { triggerPixelWaterSplash, triggerHeartBurst, triggerScreenEntrySplash } from '../utils/pixelWaterSplash';
 
 function formatSpanishDate(dt) {
   const weekdays = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
@@ -171,9 +171,13 @@ export function InicioScreen({ store }) {
 
   const logs = Array.isArray(state.todayLogs) ? state.todayLogs : [];
 
+  useEffect(() => {
+    triggerScreenEntrySplash();
+  }, []);
+
   return (
     <>
-      <header className="flex items-center justify-between gap-gutter-md">
+      <header className="pixel-drop-in flex items-center justify-between gap-gutter-md">
         <div className="flex flex-col gap-0.5">
           <h1 className="font-pixel text-[19px] text-on-surface text-balance">
             ¡Hola, {state.userName}!
@@ -332,9 +336,8 @@ export function InicioScreen({ store }) {
               type="button"
               disabled={!canUndo}
               onClick={handleUndo}
-              className={`mc-btn inline-flex items-center justify-center gap-1 text-on-surface-variant px-2.5 py-1.5 font-pixel text-[10px] ${
-                !canUndo ? 'opacity-40 cursor-not-allowed' : ''
-              }`}
+              className={`mc-btn inline-flex items-center justify-center gap-1 text-on-surface-variant px-2.5 py-1.5 font-pixel text-[10px] ${!canUndo ? 'opacity-40 cursor-not-allowed' : ''
+                }`}
             >
               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
                 undo
@@ -375,7 +378,7 @@ export function InicioScreen({ store }) {
               >
                 add
               </span>
-              <span className="font-pixel text-[11px] text-secondary">+ OTRO</span>
+              <span className="font-pixel text-[11px] text-secondary">OTRO</span>
               <span className="font-body text-[10px] text-on-surface-variant">Personalizado</span>
             </button>
           </div>

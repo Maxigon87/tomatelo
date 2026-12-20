@@ -12,6 +12,8 @@ export function PixelWaterCircle({
   const [agitation, setAgitation] = useState(0);
   const [tiltSlope, setTiltSlope] = useState(0);
   const [iceDip, setIceDip] = useState([false, false]);
+  const [icePhase, setIcePhase] = useState(() => (heatActive && progress >= 0.15 ? 'floating' : 'hidden'));
+  const [iceDropped, setIceDropped] = useState(() => heatActive && progress >= 0.15);
   const prevMlRef = useRef(currentMl);
 
   useEffect(() => {
@@ -119,6 +121,31 @@ export function PixelWaterCircle({
 
   const surfacePercent = Math.max(8, Math.min(86, (1 - clamped) * 100));
 
+  useEffect(() => {
+    const shouldShow = heatActive && clamped >= 0.15;
+    if (shouldShow) {
+      if (icePhase === 'hidden' || icePhase === 'melting') {
+        setIcePhase('dropping');
+        setIceDropped(false);
+        const raf = requestAnimationFrame(() => {
+          requestAnimationFrame(() => setIceDropped(true));
+        });
+        const t = setTimeout(() => setIcePhase('floating'), 580);
+        return () => {
+          cancelAnimationFrame(raf);
+          clearTimeout(t);
+        };
+      }
+    } else if (icePhase === 'floating' || icePhase === 'dropping') {
+      setIcePhase('melting');
+      const t = setTimeout(() => {
+        setIcePhase('hidden');
+        setIceDropped(false);
+      }, 460);
+      return () => clearTimeout(t);
+    }
+  }, [heatActive, clamped, icePhase]);
+
   const handleIceTap = (idx) => {
     if (navigator.vibrate) navigator.vibrate(15);
     setIceDip((prev) => {
@@ -150,13 +177,24 @@ export function PixelWaterCircle({
         {bubbleRects}
       </svg>
 
-      {/* Cubitos de hielo pixelados flotando en la ola cuando Día caluroso está activo */}
-      {heatActive && clamped >= 0.15 && (
+      {/* Cubitos de hielo pixelados: caen desde arriba y se derriten al desactivar calor */}
+      {icePhase !== 'hidden' && (
         <>
           {[0, 1].map((idx) => {
             const iceGridX = idx === 0 ? 8 : 26;
             const waveOffsetPx = Math.sin(phase + iceGridX * 0.45) * waveAmp * 4.5;
             const bobRot = Math.sin(phase + idx * 1.7) * 6;
+            const isDropping = icePhase === 'dropping' && !iceDropped;
+            const isMelting = icePhase === 'melting';
+            const topValue = isDropping ? '-18px' : `calc(${surfacePercent}% - 6px)`;
+
+            let transformValue = `translateY(${waveOffsetPx}px) rotate(${bobRot}deg)`;
+            if (iceDip[idx]) {
+              transformValue = `translateY(${waveOffsetPx + 16}px) rotate(${bobRot}deg) scale(0.9)`;
+            } else if (isMelting) {
+              transformValue = `translateY(${waveOffsetPx + 10}px) rotate(${bobRot}deg) scale(0.15)`;
+            }
+
             return (
               <button
                 key={idx}
@@ -165,12 +203,18 @@ export function PixelWaterCircle({
                 aria-label="Tocar cubito de hielo"
                 className="pointer-events-auto absolute w-4 h-4 bg-[#E0F7FA]/85 border-2 border-[#8AEBFF] cursor-pointer"
                 style={{
-                  top: `calc(${surfacePercent}% - 6px)`,
+                  top: topValue,
                   left: idx === 0 ? '20%' : '72%',
-                  transform: iceDip[idx]
-                    ? `translateY(${waveOffsetPx + 16}px) rotate(${bobRot}deg) scale(0.9)`
-                    : `translateY(${waveOffsetPx}px) rotate(${bobRot}deg)`,
-                  transition: iceDip[idx] ? 'transform 160ms ease-out' : 'none',
+                  opacity: isMelting ? 0 : 1,
+                  transform: transformValue,
+                  transition: [
+                    `top ${idx === 0 ? '520ms' : '600ms'} cubic-bezier(0.34, 1.35, 0.64, 1)`,
+                    isMelting
+                      ? 'transform 450ms ease-in, opacity 450ms ease-in'
+                      : iceDip[idx]
+                      ? 'transform 160ms ease-out'
+                      : 'opacity 200ms ease-out',
+                  ].join(', '),
                 }}
               />
             );

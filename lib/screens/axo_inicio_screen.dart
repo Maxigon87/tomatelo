@@ -565,7 +565,7 @@ class AxoInicioScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '+ OTRO',
+                            'OTRO',
                             style: AxoColors.pixel(
                               size: 11,
                               color: AxoColors.secondary,

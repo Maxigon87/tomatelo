@@ -154,3 +154,58 @@ export function triggerHeartBurst(event) {
   requestAnimationFrame(frame);
 }
 
+
+export function triggerScreenEntrySplash() {
+  if (typeof document === 'undefined') return;
+  const container = document.createElement('div');
+  container.style.position = 'fixed';
+  container.style.inset = '0';
+  container.style.pointerEvents = 'none';
+  container.style.zIndex = '9998';
+  container.style.overflow = 'hidden';
+  document.body.appendChild(container);
+
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const colors = ['#22D3EE', '#8AEBFF', '#38BDF8', '#0EA5E9'];
+
+  const drops = Array.from({ length: 24 }, () => {
+    const size = 8 + Math.floor(Math.random() * 12);
+    const el = document.createElement('div');
+    el.style.position = 'absolute';
+    el.style.width = `${size}px`;
+    el.style.height = `${size}px`;
+    el.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+    el.style.filter = `blur(${(2.0 + Math.random() * 2.5).toFixed(1)}px)`;
+    el.style.imageRendering = 'pixelated';
+    container.appendChild(el);
+
+    const x = Math.random() * (w - size);
+    const y = Math.random() * (h - size);
+    const slideDist = 4 + Math.random() * 14;
+    return { el, x, y, slideDist };
+  });
+
+  const start = performance.now();
+  const duration = 2200;
+
+  function frame(now) {
+    const t = Math.min(1, (now - start) / duration);
+    // Aparecen rápido (0..0.12), se quedan en el vidrio (0.12..0.45) y se desvanecen (0.45..1.0)
+    const alpha =
+      t < 0.12 ? t / 0.12 : t < 0.45 ? 1 : Math.max(0, 1 - (t - 0.45) / 0.55);
+    const slideT = Math.min(1, t / 0.85);
+    drops.forEach((d) => {
+      const curY = d.y + d.slideDist * slideT;
+      d.el.style.transform = `translate(${d.x}px, ${curY}px)`;
+      d.el.style.opacity = String(alpha * 0.65);
+    });
+    if (t < 1) {
+      requestAnimationFrame(frame);
+    } else {
+      container.remove();
+    }
+  }
+
+  requestAnimationFrame(frame);
+}

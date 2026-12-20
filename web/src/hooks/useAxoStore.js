@@ -126,10 +126,14 @@ export function useAxoStore() {
           if (snap.exists() && snap.data()) {
             const cloudData = snap.data();
             // La nube es la fuente de verdad (sin mezclar cachés locales viejos)
+            const hasCompleted =
+              cloudData.hasCompletedOnboarding === true ||
+              (cloudData.hasCompletedOnboarding !== false &&
+                (cloudData.weightKg != null || cloudData.heightCm != null));
             const merged = {
               ...createSeededState(clean),
               ...cloudData,
-              hasCompletedOnboarding: Boolean(cloudData.hasCompletedOnboarding),
+              hasCompletedOnboarding: hasCompleted,
             };
             setState(merged);
             localStorage.setItem(`${STATE_PREFIX}${fbUser.uid}`, JSON.stringify(merged));

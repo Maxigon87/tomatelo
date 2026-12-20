@@ -113,6 +113,25 @@
   animation: axoPixelBob 1.4s steps(2, end) infinite;
 }
 
+@keyframes pixelDropIn {
+  0% {
+    transform: translateY(-38px);
+    opacity: 0;
+  }
+  70% {
+    transform: translateY(4px);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0px);
+    opacity: 1;
+  }
+}
+
+.pixel-drop-in {
+  animation: pixelDropIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @keyframes pixelBubbleRise {
   0% {
     transform: translateY(104vh);

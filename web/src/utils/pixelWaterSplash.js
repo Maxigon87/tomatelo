@@ -163,51 +163,55 @@ export function triggerScreenEntrySplash() {
   container.style.pointerEvents = 'none';
   container.style.zIndex = '9998';
   container.style.overflow = 'hidden';
+  // Un único pase de blur en GPU en el contenedor en vez de 24 capas con blur individual
+  container.style.filter = 'blur(2.6px)';
+  container.style.opacity = '0';
+  container.style.willChange = 'opacity';
+  container.style.transition = 'opacity 240ms ease-out';
   document.body.appendChild(container);
 
   const w = window.innerWidth;
   const h = window.innerHeight;
   const colors = ['#22D3EE', '#8AEBFF', '#38BDF8', '#0EA5E9'];
 
-  const drops = Array.from({ length: 24 }, () => {
-    const size = 8 + Math.floor(Math.random() * 12);
+  const drops = Array.from({ length: 18 }, () => {
+    const size = 9 + Math.floor(Math.random() * 12);
+    const x = Math.random() * (w - size);
+    const y = Math.random() * (h - size);
+    const slideDist = 5 + Math.random() * 14;
+
     const el = document.createElement('div');
     el.style.position = 'absolute';
+    el.style.left = '0px';
+    el.style.top = '0px';
     el.style.width = `${size}px`;
     el.style.height = `${size}px`;
     el.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
-    el.style.filter = `blur(${(2.0 + Math.random() * 2.5).toFixed(1)}px)`;
-    el.style.imageRendering = 'pixelated';
+    el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+    el.style.transition = 'transform 2000ms ease-out';
     container.appendChild(el);
 
-    const x = Math.random() * (w - size);
-    const y = Math.random() * (h - size);
-    const slideDist = 4 + Math.random() * 14;
     return { el, x, y, slideDist };
   });
 
-  const start = performance.now();
-  const duration = 2200;
-
-  function frame(now) {
-    const t = Math.min(1, (now - start) / duration);
-    // Aparecen rápido (0..0.12), se quedan en el vidrio (0.12..0.45) y se desvanecen (0.45..1.0)
-    const alpha =
-      t < 0.12 ? t / 0.12 : t < 0.45 ? 1 : Math.max(0, 1 - (t - 0.45) / 0.55);
-    const slideT = Math.min(1, t / 0.85);
-    drops.forEach((d) => {
-      const curY = d.y + d.slideDist * slideT;
-      d.el.style.transform = `translate(${d.x}px, ${curY}px)`;
-      d.el.style.opacity = String(alpha * 0.65);
+  // Animación delegada al compositor GPU sin loop JS de 60fps
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      container.style.opacity = '0.65';
+      for (const d of drops) {
+        d.el.style.transform = `translate3d(${d.x.toFixed(1)}px, ${(d.y + d.slideDist).toFixed(1)}px, 0)`;
+      }
     });
-    if (t < 1) {
-      requestAnimationFrame(frame);
-    } else {
-      container.remove();
-    }
-  }
+  });
 
-  requestAnimationFrame(frame);
+  setTimeout(() => {
+    container.style.transition = 'opacity 1150ms ease-in';
+    container.style.opacity = '0';
+  }, 980);
+
+  setTimeout(() => {
+    container.remove();
+  }, 2200);
 }
 
 

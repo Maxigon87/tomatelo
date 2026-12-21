@@ -21,12 +21,14 @@ export function InteractivePet({
   const [isDizzy, setIsDizzy] = useState(false);
   const [showDust, setShowDust] = useState(false);
 
-  // Estado de movimiento autónomo libre dentro del tanque
-  const [pos, setPos] = useState({ x: 0, y: 0 });
+  // Estados discretos para huesos SVG (solo cambian al iniciar/pausar caminata o mirar)
   const [isMoving, setIsMoving] = useState(false);
   const [isWaving, setIsWaving] = useState(false);
   const [lookDir, setLookDir] = useState(0);
 
+  // Ref directo al DOM para mover a 60fps en GPU sin disparar re-renders de React
+  const moverRef = useRef(null);
+  const lookDirRef = useRef(0);
   const tapTimesRef = useRef([]);
   const timerRef = useRef(null);
   const hitTimerRef = useRef(null);
@@ -35,25 +37,45 @@ export function InteractivePet({
   const aiRef = useRef({
     x: 0,
     y: 0,
+    renderY: 0,
     targetX: 0,
     targetY: 0,
     waitUntil: performance.now() + 900,
     moving: false,
   });
 
+  const applyTransform = (x, y) => {
+    aiRef.current.renderY = y;
+    if (moverRef.current) {
+      moverRef.current.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+    }
+  };
+
+  const updateLookDir = (dir) => {
+    if (lookDirRef.current !== dir) {
+      lookDirRef.current = dir;
+      setLookDir(dir);
+    }
+  };
+
   useEffect(() => {
-    if (!animate) return;
+    if (!animate) return undefined;
     let rafId;
     let waveTimeout;
     let last = performance.now();
 
     const step = (now) => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        last = now;
+        rafId = requestAnimationFrame(step);
+        return;
+      }
+
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const ai = aiRef.current;
 
       if (mood === 'sleep') {
-        // Al dormir vuelve suave al centro y descansa
         ai.targetX = 0;
         ai.targetY = 0;
         const dx = ai.targetX - ai.x;
@@ -61,12 +83,12 @@ export function InteractivePet({
         if (Math.abs(dx) > 0.4 || Math.abs(dy) > 0.4) {
           ai.x += dx * Math.min(1, dt * 2.5);
           ai.y += dy * Math.min(1, dt * 2.5);
-          setPos({ x: ai.x, y: ai.y });
+          applyTransform(ai.x, ai.y);
         }
         if (ai.moving) {
           ai.moving = false;
           setIsMoving(false);
-          setLookDir(0);
+          updateLookDir(0);
         }
         rafId = requestAnimationFrame(step);
         return;
@@ -88,7 +110,7 @@ export function InteractivePet({
         }
         if (underwater) {
           const floatOffset = Math.sin(now * 0.0024) * 3.2;
-          setPos({ x: ai.x, y: ai.y + floatOffset });
+          applyTransform(ai.x, ai.y + floatOffset);
         }
         rafId = requestAnimationFrame(step);
         return;
@@ -99,21 +121,19 @@ export function InteractivePet({
       const dist = Math.hypot(dx, dy);
 
       if (dist < 2.2) {
-        // Llegó al destino: pausa, mira alrededor o saluda, y elige próximo destino
         ai.moving = false;
         setIsMoving(false);
 
         const pauseMs = 1100 + Math.random() * 1900;
         ai.waitUntil = now + pauseMs;
 
-        // Mirada curiosa o saludo al usuario
         if (Math.random() < 0.45) {
-          setLookDir(0);
+          updateLookDir(0);
           setIsWaving(true);
           clearTimeout(waveTimeout);
           waveTimeout = setTimeout(() => setIsWaving(false), 1150);
         } else {
-          setLookDir(Math.random() < 0.35 ? 0 : Math.random() < 0.5 ? -1 : 1);
+          updateLookDir(Math.random() < 0.35 ? 0 : Math.random() < 0.5 ? -1 : 1);
         }
 
         const nextX = (Math.random() * 2 - 1) * roamRangeX;
@@ -127,15 +147,15 @@ export function InteractivePet({
           setIsMoving(true);
           setIsWaving(false);
         }
-        const speed = underwater ? 31 : floating ? 36 : 44; // px/seg (nado suave en agua)
+        const speed = underwater ? 31 : floating ? 36 : 44;
         const stepDist = Math.min(dist, speed * dt);
         ai.x += (dx / dist) * stepDist;
         ai.y += (dy / dist) * stepDist;
 
         const dir = Math.abs(dx) > 3 ? (dx > 0 ? 1 : -1) : 0;
-        setLookDir(dir);
+        updateLookDir(dir);
         const swimWave = underwater ? Math.sin(now * 0.0035) * 2.5 : 0;
-        setPos({ x: ai.x, y: ai.y + swimWave });
+        applyTransform(ai.x, ai.y + swimWave);
       }
 
       rafId = requestAnimationFrame(step);
@@ -151,7 +171,6 @@ export function InteractivePet({
   const handleTap = () => {
     if (isDizzy) return;
     const now = Date.now();
-    // Ventana cómoda para encadenar los 5 golpes seguidos
     tapTimesRef.current = [...tapTimesRef.current.filter((t) => now - t < 2200), now];
 
     if (timerRef.current) clearTimeout(timerRef.current);
@@ -169,7 +188,6 @@ export function InteractivePet({
       setParticleKey((k) => k + 1);
 
       if (!underwater) {
-        // Polvareda exacta cuando golpea el piso (~23% de 3000ms = ~680ms)
         dustTimerRef.current = setTimeout(() => {
           setShowDust(true);
         }, 650);
@@ -187,10 +205,9 @@ export function InteractivePet({
     if (navigator.vibrate) navigator.vibrate(14);
     const hits = tapTimesRef.current.length;
 
-    // Empujoncito físico lateral al golpearlo
     const push = (hits % 2 === 0 ? 1 : -1) * 6;
     aiRef.current.x = Math.max(-roamRangeX, Math.min(roamRangeX, aiRef.current.x + push));
-    setPos({ x: aiRef.current.x, y: aiRef.current.y });
+    applyTransform(aiRef.current.x, aiRef.current.renderY);
 
     if (hits >= 2) {
       setIsHit(true);
@@ -214,7 +231,7 @@ export function InteractivePet({
         <div
           aria-hidden="true"
           className="absolute -top-3 left-1/2 -translate-x-1/2 w-12 h-6 pointer-events-none z-30"
-          style={{ transform: 'translate(22px, 6px)' }}
+          style={{ transform: underwater ? 'translate(0px, -2px)' : 'translate(22px, 6px)' }}
         >
           <span className="dizzy-star-1 absolute left-1/2 top-1 font-pixel text-[11px] text-[#FBBF24]">
             ★
@@ -295,10 +312,8 @@ export function InteractivePet({
 
   return (
     <div
+      ref={moverRef}
       className="relative w-28 h-28 flex items-center justify-center will-change-transform"
-      style={{
-        transform: `translate3d(${pos.x.toFixed(1)}px, ${pos.y.toFixed(1)}px, 0)`,
-      }}
     >
       <button
         type="button"
@@ -308,7 +323,6 @@ export function InteractivePet({
       >
         {renderParticle()}
 
-        {/* Polvareda pixelada al estrellarse contra el suelo en el KO */}
         {showDust && (
           <div aria-hidden="true" className="absolute bottom-1 left-1/2 pointer-events-none z-30">
             <span

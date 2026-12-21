@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 
 export const PET_CATALOG = [
   { id: 'droplet', label: 'Gotita', defaultHex: '#22D3EE', name: 'Axo' },
@@ -40,7 +40,7 @@ function adjustHex(hex, amount) {
   return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
 }
 
-export function AxoSprite({
+export const AxoSprite = memo(function AxoSprite({
   mood = 'steady',
   petType = 'droplet',
   primaryHex = '#22D3EE',
@@ -91,14 +91,23 @@ export function AxoSprite({
     };
   }, [animate, mood, isDizzy]);
 
-  // Pulso fluido para plasma del disco de acreción, bigotes y destellos
+  // Pulso fluido solo cuando el pet/estado realmente anima píxeles internos
+  const needsPlasmaTick =
+    petType === 'blackhole' ||
+    petType === 'cat' ||
+    petType === 'dog' ||
+    mood === 'radiant' ||
+    mood === 'thirsty' ||
+    (underwater && petType !== 'droplet' && petType !== 'crocodile');
+
   useEffect(() => {
-    if (!animate || mood === 'sleep') return;
+    if (!animate || mood === 'sleep' || !needsPlasmaTick) return;
     const id = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       setPlasmaTick((t) => (t + 1) % 8);
-    }, 160);
+    }, 220);
     return () => clearInterval(id);
-  }, [animate, mood]);
+  }, [animate, mood, needsPlasmaTick]);
 
   const base = mood === 'thirsty' ? adjustHex(primaryHex, -42) : primaryHex;
   const lighter = adjustHex(base, 82);
@@ -1005,4 +1014,4 @@ export function AxoSprite({
       {layers.orbitFront.length > 0 && <g>{layers.orbitFront}</g>}
     </svg>
   );
-}
+});

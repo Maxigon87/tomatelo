@@ -165,13 +165,15 @@ export function InteractivePet({
       setIsWaving(false);
       setIsDizzy(true);
       setShowDust(false);
-      setAnimClass('pet-anim-dizzy');
+      setAnimClass(underwater ? 'pet-anim-dizzy-swim' : 'pet-anim-dizzy');
       setParticleKey((k) => k + 1);
 
-      // Polvareda exacta cuando golpea el piso (~23% de 3000ms = ~680ms)
-      dustTimerRef.current = setTimeout(() => {
-        setShowDust(true);
-      }, 650);
+      if (!underwater) {
+        // Polvareda exacta cuando golpea el piso (~23% de 3000ms = ~680ms)
+        dustTimerRef.current = setTimeout(() => {
+          setShowDust(true);
+        }, 650);
+      }
 
       timerRef.current = setTimeout(() => {
         setIsDizzy(false);

@@ -467,12 +467,6 @@ export function useAxoStore() {
     }));
   }, []);
 
-  useEffect(() => {
-    if (typeof document !== 'undefined') {
-      document.documentElement.classList.toggle('dark', Boolean(state.isDarkMode));
-    }
-  }, [state.isDarkMode]);
-
   const completeOnboarding = useCallback(
     ({ weightKg, heightCm, wakeTime, sleepTime, reminderFrequency }) => {
       setState((prev) => ({
@@ -513,6 +507,12 @@ export function useAxoStore() {
     state.darkEndTime,
     todayKey,
   ]);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.toggle('dark', Boolean(effectiveIsDarkMode));
+    }
+  }, [effectiveIsDarkMode]);
 
   useEffect(() => {
     if (typeof document !== 'undefined') {

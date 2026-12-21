@@ -209,3 +209,109 @@ export function triggerScreenEntrySplash() {
 
   requestAnimationFrame(frame);
 }
+
+
+export function triggerTiltSideDrops(side = 'right', intensity = 0.5) {
+  if (typeof document === 'undefined') return;
+
+  const container = document.createElement('div');
+  container.style.position = 'fixed';
+  container.style.inset = '0';
+  container.style.pointerEvents = 'none';
+  container.style.zIndex = '9997';
+  container.style.overflow = 'hidden';
+  document.body.appendChild(container);
+
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const clampedInt = Math.max(0, Math.min(1, intensity));
+  const count = 6 + Math.floor(clampedInt * 3); // 6 a 9 gotas dispersas
+  const bandWidth = Math.min(115, Math.max(64, w * 0.27));
+  const palettes = [
+    { main: '#22D3EE', shade: '#0891B2', shine: '#E0F2FE' },
+    { main: '#38BDF8', shade: '#0284C7', shine: '#F0F9FF' },
+    { main: '#67E8F9', shade: '#06B6D4', shine: '#FFFFFF' },
+  ];
+
+  const drops = Array.from({ length: count }, (_, idx) => {
+    const scale = 1.25 + Math.random() * 0.95; // ~10px a 18px ancho
+    const dw = Math.round(8 * scale);
+    const dh = Math.round(11 * scale);
+    const pal = palettes[idx % palettes.length];
+
+    const el = document.createElement('div');
+    el.style.position = 'absolute';
+    el.style.left = '0px';
+    el.style.top = '0px';
+    el.style.width = `${dw}px`;
+    el.style.height = `${dh}px`;
+    el.style.opacity = '0';
+    el.style.willChange = 'transform, opacity';
+    el.innerHTML = `<svg viewBox="0 0 8 11" width="${dw}" height="${dh}" shape-rendering="crispEdges" style="image-rendering:pixelated;display:block">
+      <rect x="3" y="0" width="2" height="2" fill="#083344"/>
+      <rect x="2" y="2" width="4" height="2" fill="#083344"/>
+      <rect x="1" y="4" width="6" height="2" fill="#083344"/>
+      <rect x="0" y="6" width="8" height="3" fill="#083344"/>
+      <rect x="1" y="9" width="6" height="1" fill="#083344"/>
+      <rect x="2" y="10" width="4" height="1" fill="#083344"/>
+      <rect x="3" y="1" width="2" height="2" fill="${pal.main}"/>
+      <rect x="2" y="3" width="4" height="2" fill="${pal.main}"/>
+      <rect x="1" y="5" width="6" height="4" fill="${pal.main}"/>
+      <rect x="2" y="9" width="4" height="1" fill="${pal.shade}"/>
+      <rect x="4" y="6" width="3" height="3" fill="${pal.shade}"/>
+      <rect x="2" y="5" width="1" height="3" fill="${pal.shine}"/>
+    </svg>`;
+    container.appendChild(el);
+
+    // Dispersión horizontal en el costado inclinado y vertical en el tramo superior
+    const randBand = Math.random() * (bandWidth - dw - 6);
+    const startX =
+      side === 'left'
+        ? 6 + randBand
+        : Math.max(8, w - bandWidth + randBand);
+    const startY = -dh - Math.random() * 65 + (idx % 3) * (h * 0.07);
+    const delay = idx * 38 + Math.random() * 110;
+    const vy = 220 + Math.random() * 180 + clampedInt * 90;
+    const gravity = 520 + Math.random() * 200;
+    const vx = (side === 'right' ? 1 : -1) * (10 + Math.random() * 24);
+    const tiltDeg = (side === 'right' ? -1 : 1) * (4 + Math.random() * 6);
+
+    return { el, startX, startY, delay, vy, gravity, vx, tiltDeg, dh };
+  });
+
+  const t0 = performance.now();
+  const maxDuration = 2100;
+
+  function frame(now) {
+    const elapsed = now - t0;
+    let anyAlive = false;
+
+    for (const d of drops) {
+      if (elapsed < d.delay) {
+        anyAlive = true;
+        continue;
+      }
+      const dt = (elapsed - d.delay) / 1000;
+      const x = d.startX + d.vx * dt;
+      const y = d.startY + d.vy * dt + 0.5 * d.gravity * dt * dt;
+
+      if (y < h + d.dh + 16) {
+        anyAlive = true;
+        const fadeIn = Math.min(1, dt / 0.09);
+        const fadeOut = y > h * 0.82 ? Math.max(0, 1 - (y - h * 0.82) / (h * 0.22)) : 1;
+        d.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${d.tiltDeg.toFixed(1)}deg)`;
+        d.el.style.opacity = String((fadeIn * fadeOut * 0.92).toFixed(2));
+      } else {
+        d.el.style.opacity = '0';
+      }
+    }
+
+    if (anyAlive && elapsed < maxDuration) {
+      requestAnimationFrame(frame);
+    } else {
+      container.remove();
+    }
+  }
+
+  requestAnimationFrame(frame);
+}

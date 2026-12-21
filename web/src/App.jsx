@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { BottomNav } from './components/CommonUI';
 import { PixelWaterBubbles } from './components/PixelWaterBubbles';
+import { PixelTiltDrops } from './components/PixelTiltDrops';
 import { triggerSingleTapBubble } from './utils/pixelWaterSplash';
 import { useAxoStore } from './hooks/useAxoStore';
 import { AuthScreen } from './screens/AuthScreen';
@@ -65,19 +66,78 @@ export default function App() {
 
   const viewKey = `${activeTab}-${settingsPage}`;
 
+  const NAV_ITEMS = [
+    { id: 'inicio', label: 'Inicio', icon: 'water_drop' },
+    { id: 'historial', label: 'Historial', icon: 'bar_chart' },
+    { id: 'ajustes', label: 'Ajustes', icon: 'tune' },
+  ];
+
   return (
     <div
       onClick={(e) => {
         if (e.target.closest('button, a, input, select, textarea, [role="dialog"]')) return;
         triggerSingleTapBubble(e.clientX, e.clientY);
       }}
-      className="relative min-h-screen w-full max-w-[390px] mx-auto flex flex-col px-page-margin pt-6 pb-28 gap-gutter-xl overflow-x-hidden"
+      className="relative min-h-screen w-full max-w-[390px] md:max-w-[920px] lg:max-w-[1040px] mx-auto flex flex-col md:flex-row md:items-start px-page-margin md:px-8 pt-6 md:pt-8 pb-28 md:pb-10 gap-gutter-xl md:gap-6 overflow-x-hidden"
     >
       <PixelWaterBubbles />
+      <PixelTiltDrops />
+
+      {/* Sidebar de navegación solo en PC / escritorio */}
+      <aside
+        aria-label="Navegación principal"
+        className="hidden md:flex md:flex-col md:w-56 md:shrink-0 md:sticky md:top-8 mc-panel p-4 gap-4 relative z-10"
+      >
+        <div className="flex items-center gap-2.5 pb-3 border-b border-outline-variant/40">
+          <span className="material-symbols-outlined text-primary text-[22px]" aria-hidden="true">
+            water_drop
+          </span>
+          <div className="flex flex-col">
+            <span className="font-pixel text-[13px] text-on-surface leading-tight">
+              AXO AGUA
+            </span>
+            <span className="font-body text-[11px] text-on-surface-variant">
+              Hidratación diaria
+            </span>
+          </div>
+        </div>
+
+        <nav className="flex flex-col gap-2">
+          {NAV_ITEMS.map((item) => {
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSelectTab(item.id)}
+                className={`mc-btn px-3 py-2.5 flex items-center gap-2.5 text-left transition-all ${
+                  active ? 'mc-btn-primary' : 'text-on-surface-variant hover:text-on-surface'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  {item.icon}
+                </span>
+                <span className="font-pixel text-[11px] uppercase">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="pt-3 border-t border-outline-variant/40 flex flex-col gap-1">
+          <span className="font-body text-[11px] text-on-surface-variant truncate">
+            {store.accountEmail}
+          </span>
+          <span className="font-pixel text-[10px] text-primary tabular-nums">
+            Racha: {store.streakDays} {store.streakDays === 1 ? 'día' : 'días'}
+          </span>
+        </div>
+      </aside>
+
       <div
         key={viewKey}
-        className={`relative z-10 flex flex-col gap-gutter-xl ${slideDir === 'right' ? 'screen-anim-right' : 'screen-anim-left'
-          }`}
+        className={`relative z-10 flex flex-col gap-gutter-xl md:flex-1 md:min-w-0 ${
+          slideDir === 'right' ? 'screen-anim-right' : 'screen-anim-left'
+        }`}
       >
         {activeTab === 'inicio' && <InicioScreen store={store} />}
         {activeTab === 'historial' && <HistorialScreen store={store} />}
@@ -104,7 +164,10 @@ export default function App() {
         )}
       </div>
 
-      <BottomNav activeTab={activeTab} onSelect={handleSelectTab} />
+      {/* Barra inferior solo en móvil */}
+      <div className="md:hidden">
+        <BottomNav activeTab={activeTab} onSelect={handleSelectTab} />
+      </div>
     </div>
   );
 }

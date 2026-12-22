@@ -14,60 +14,7 @@ export function RecordatoriosScreen({ store, onBack }) {
   const { state, accountEmail, nextReminderTime, updateField } = store;
   const [pushStatusMsg, setPushStatusMsg] = useState('');
   const [savingPush, setSavingPush] = useState(false);
-  const [testCountdown, setTestCountdown] = useState(0);
   const [localSubReady, setLocalSubReady] = useState(() => hasLocalPushSubscription());
-
-  const handleTestNotification = async () => {
-    if (testCountdown > 0) return;
-    if (!('Notification' in window)) {
-      setPushStatusMsg('Este navegador no soporta notificaciones.');
-      return;
-    }
-    const perm =
-      Notification.permission === 'granted'
-        ? 'granted'
-        : await Notification.requestPermission();
-    if (perm !== 'granted') {
-      setPushStatusMsg('Permiso denegado. Habilitalo en los ajustes del sistema.');
-      return;
-    }
-
-    setTestCountdown(5);
-    setPushStatusMsg('Notificación de prueba en 5 segundos... Podés minimizar la app.');
-
-    const iv = setInterval(() => {
-      setTestCountdown((c) => {
-        if (c <= 1) {
-          clearInterval(iv);
-          return 0;
-        }
-        return c - 1;
-      });
-    }, 1000);
-
-    setTimeout(async () => {
-      try {
-        const reg = await navigator.serviceWorker?.ready;
-        const title = `${store.petDisplayName || 'Axo'} tiene sed`;
-        const options = {
-          body: '¡Prueba exitosa! Tus avisos están funcionando.',
-          icon: '/icons/Icon-192.png',
-          badge: '/icons/Icon-192.png',
-          tag: 'axo-test-reminder',
-          renotify: true,
-          data: { url: '/' },
-        };
-        if (reg?.showNotification) {
-          await reg.showNotification(title, options);
-        } else {
-          new Notification(title, options);
-        }
-        setPushStatusMsg('¡Notificación de prueba enviada!');
-      } catch (e) {
-        setPushStatusMsg(`No se pudo enviar la prueba: ${e.message || e}`);
-      }
-    }, 5000);
-  };
   const pushEnv = getPushEnvironment();
   const isSwitchActive = Boolean(state.remindersEnabled && localSubReady);
 
@@ -265,18 +212,6 @@ export function RecordatoriosScreen({ store, onBack }) {
             {nextReminderTime}
           </span>
         </article>
-
-        {/* Botón de prueba rápida */}
-        <button
-          type="button"
-          onClick={handleTestNotification}
-          disabled={testCountdown > 0}
-          className="mc-btn py-3 px-4 font-pixel text-[11px] text-primary w-full disabled:opacity-60"
-        >
-          {testCountdown > 0
-            ? `ENVIANDO EN ${testCountdown}s...`
-            : 'PROBAR NOTIFICACIÓN (5s)'}
-        </button>
       </main>
     </>
   );

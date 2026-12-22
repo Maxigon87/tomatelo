@@ -131,9 +131,21 @@ export function useAxoStore() {
               cloudData.hasCompletedOnboarding === true ||
               (cloudData.hasCompletedOnboarding !== false &&
                 (cloudData.weightKg != null || cloudData.heightCm != null));
+            const todayKey = formatDateKey(new Date());
+            const isSameDay = cloudData.heatDate === todayKey;
             const merged = {
               ...createSeededState(clean),
               ...cloudData,
+              heatDate: todayKey,
+              heatActiveToday: isSameDay ? Boolean(cloudData.heatActiveToday) : false,
+              todayHistoryStack:
+                isSameDay && Array.isArray(cloudData.todayHistoryStack)
+                  ? cloudData.todayHistoryStack
+                  : [],
+              todayLogs:
+                isSameDay && Array.isArray(cloudData.todayLogs)
+                  ? cloudData.todayLogs
+                  : [],
               hasCompletedOnboarding: hasCompleted,
             };
             setState(merged);

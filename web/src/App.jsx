@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { BottomNav } from './components/CommonUI';
 import { PixelWaterBubbles } from './components/PixelWaterBubbles';
-import { PixelTiltDrops } from './components/PixelTiltDrops';
 import { triggerSingleTapBubble } from './utils/pixelWaterSplash';
 import { useAxoStore } from './hooks/useAxoStore';
 import { AuthScreen } from './screens/AuthScreen';
@@ -81,7 +80,6 @@ export default function App() {
       className="relative min-h-screen w-full max-w-[390px] md:max-w-[920px] lg:max-w-[1040px] mx-auto flex flex-col md:flex-row md:items-start px-page-margin md:px-8 pt-6 md:pt-8 pb-28 md:pb-10 gap-gutter-xl md:gap-6 overflow-x-hidden"
     >
       <PixelWaterBubbles />
-      <PixelTiltDrops />
 
       {/* Sidebar de navegación solo en PC / escritorio */}
       <aside

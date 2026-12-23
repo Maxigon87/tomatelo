@@ -193,7 +193,7 @@ export function RecordatoriosScreen({ store, onBack }) {
           <div className="flex items-center gap-3">
             <span
               className={`inline-block w-2.5 h-2.5 border border-surface-dim shrink-0 ${
-                state.remindersEnabled ? 'bg-primary-container' : 'bg-outline'
+                isSwitchActive ? 'bg-primary-container' : 'bg-outline'
               }`}
               aria-hidden="true"
             />
@@ -202,14 +202,14 @@ export function RecordatoriosScreen({ store, onBack }) {
                 Próximo recordatorio
               </span>
               <span className="font-body text-body-sm text-on-surface-variant">
-                {state.remindersEnabled
+                {isSwitchActive
                   ? `Frecuencia: ${state.reminderFrequency}`
-                  : 'Recordatorios pausados'}
+                  : 'Desactivados'}
               </span>
             </div>
           </div>
           <span className="font-pixel text-[15px] text-primary tabular-nums">
-            {nextReminderTime}
+            {isSwitchActive ? nextReminderTime : '--:--'}
           </span>
         </article>
       </main>

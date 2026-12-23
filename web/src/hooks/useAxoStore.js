@@ -48,17 +48,23 @@ function createSeededState(email = '') {
     savedDates: [],
     bestStreak: 0,
     lastLifeRewardStreak: 0,
-    remindersEnabled: true,
+    remindersEnabled: false,
     wakeTime: '07:30',
     sleepTime: '23:00',
     reminderFrequency: 'Cada 2 h',
-    isDarkMode: true,
+    isDarkMode: false,
     themeAutoMode: false,
     darkStartTime: '20:00',
     darkEndTime: '07:00',
     themeOverrideDate: null,
     themeOverrideDark: null,
     hasCompletedOnboarding: false,
+    introPlayed: false,
+    guideChoiceMade: false,
+    guidesAccepted: false,
+    guideInicioDone: false,
+    guideHistorialDone: false,
+    guideAjustesDone: false,
     petType: 'droplet',
     petPrimaryColor: '#22D3EE',
     petSecondaryColor: '#CEBDFF',
@@ -120,7 +126,7 @@ export function useAxoStore() {
 
         try {
           localStorage.removeItem(`${STATE_PREFIX}${clean}`);
-        } catch {}
+        } catch { }
 
         try {
           const snap = await getDoc(doc(db, 'axo_users', fbUser.uid));
@@ -147,6 +153,14 @@ export function useAxoStore() {
                   ? cloudData.todayLogs
                   : [],
               hasCompletedOnboarding: hasCompleted,
+              // Cuentas anteriores que ya completaron onboarding no repiten la intro blanca
+              introPlayed:
+                cloudData.introPlayed !== undefined ? Boolean(cloudData.introPlayed) : hasCompleted,
+              guideChoiceMade:
+                cloudData.guideChoiceMade !== undefined
+                  ? Boolean(cloudData.guideChoiceMade)
+                  : hasCompleted,
+              guidesAccepted: Boolean(cloudData.guidesAccepted),
             };
             setState(merged);
             localStorage.setItem(`${STATE_PREFIX}${fbUser.uid}`, JSON.stringify(merged));
@@ -262,7 +276,7 @@ export function useAxoStore() {
   const signOut = useCallback(async () => {
     try {
       await firebaseSignOut(auth);
-    } catch {}
+    } catch { }
     localStorage.removeItem(SESSION_KEY);
     setAccountEmail('');
     setAccountUid('');
@@ -374,10 +388,10 @@ export function useAxoStore() {
       state.reminderFrequency === 'Cada 1 h'
         ? 60
         : state.reminderFrequency === 'Cada 2 h'
-        ? 120
-        : state.reminderFrequency === 'Cada 3 h'
-        ? 180
-        : 90;
+          ? 120
+          : state.reminderFrequency === 'Cada 3 h'
+            ? 180
+            : 90;
 
     const now = new Date();
     const nowMin = now.getHours() * 60 + now.getMinutes();
@@ -480,15 +494,19 @@ export function useAxoStore() {
   }, []);
 
   const completeOnboarding = useCallback(
-    ({ weightKg, heightCm, wakeTime, sleepTime, reminderFrequency }) => {
+    ({ userName, weightKg, heightCm, wakeTime, sleepTime, reminderFrequency }) => {
       setState((prev) => ({
         ...prev,
+        userName: (userName || '').trim() || prev.userName,
         weightKg: Math.max(30, Number(weightKg) || 68),
         heightCm: Math.max(120, Number(heightCm) || 172),
         wakeTime: wakeTime || '07:30',
         sleepTime: sleepTime || '23:00',
         reminderFrequency: reminderFrequency || 'Cada 2 h',
         hasCompletedOnboarding: true,
+        introPlayed: false,
+        guideChoiceMade: false,
+        guidesAccepted: false,
       }));
     },
     []

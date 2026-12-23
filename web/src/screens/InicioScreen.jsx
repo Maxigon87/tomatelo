@@ -3,6 +3,8 @@ import { InteractivePet } from '../components/InteractivePet';
 import { PixelWaterCircle } from '../components/PixelWaterCircle';
 import { StreakBadge, PixelSwitch, ThemeToggleButton } from '../components/CommonUI';
 import { StreakModal } from '../components/StreakModal';
+import { PixelGuideBubble } from '../components/PixelGuideBubble';
+import { FirstTimeIntroOverlay } from '../components/FirstTimeIntroOverlay';
 import { triggerPixelWaterSplash, triggerHeartBurst } from '../utils/pixelWaterSplash';
 
 function formatSpanishDate(dt) {
@@ -55,7 +57,26 @@ export function InicioScreen({ store }) {
   const [fishCaught, setFishCaught] = useState(false);
   const [undoFlash, setUndoFlash] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [guideStep, setGuideStep] = useState(0); // 0=pet, 1=envases, 2=rachas
+  const [introVis, setIntroVis] = useState(() => ({
+    hideRealPet: Boolean(state.hasCompletedOnboarding && !state.introPlayed),
+    revealingHub: false,
+  }));
   const historySectionRef = useRef(null);
+  const petSectionRef = useRef(null);
+  const petAnchorRef = useRef(null);
+  const presetsSectionRef = useRef(null);
+  const streakRef = useRef(null);
+  const showInicioGuide = Boolean(
+    state.hasCompletedOnboarding &&
+      state.introPlayed &&
+      state.guidesAccepted &&
+      !state.guideInicioDone
+  );
+
+  const finishInicioGuide = () => {
+    store.updateField({ guideInicioDone: true });
+  };
   const prevPctRef = useRef(progressPercent);
 
   useEffect(() => {
@@ -186,16 +207,16 @@ export function InicioScreen({ store }) {
 
   return (
     <>
-      <header className="pixel-drop-in flex items-center justify-between gap-gutter-md">
-        <div className="flex flex-col gap-0.5">
-          <h1 className="font-pixel text-[19px] text-on-surface text-balance">
+      <header className="pixel-drop-in relative flex items-center justify-between gap-gutter-md">
+        <div className="flex flex-col gap-0.5 min-w-0 flex-1">
+          <h1 className="font-pixel text-[17px] text-on-surface truncate">
             ¡Hola, {state.userName}!
           </h1>
           <p className="font-body text-body-sm text-on-surface-variant tabular-nums">
             {formatSpanishDate(new Date())}
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div ref={streakRef} className="relative flex items-center gap-2 shrink-0">
           <ThemeToggleButton isDark={store.effectiveIsDarkMode} onToggle={store.toggleTheme} />
           <StreakBadge days={streakDays} onClick={() => setShowStreakModal(true)} />
         </div>
@@ -204,8 +225,9 @@ export function InicioScreen({ store }) {
       <main className="flex flex-col items-center gap-5">
         {/* Tanque de agua pixelada + línea 80% RACHA + recuadro de frase */}
         <section
+          ref={petSectionRef}
           aria-label="Progreso diario de hidratación"
-          className="w-full mc-panel-low p-3.5 flex flex-col gap-3"
+          className="relative w-full mc-panel-low p-3.5 flex flex-col gap-3"
         >
           <div
             onMouseMove={(e) => {
@@ -233,15 +255,34 @@ export function InicioScreen({ store }) {
               <div
                 key={confettiKey}
                 aria-hidden="true"
-                className="absolute inset-0 z-30 pointer-events-none flex justify-around items-start pt-2"
+                className="absolute inset-0 z-30 pointer-events-none overflow-hidden"
               >
-                {['★', '💧', '✦', '★', '💧'].map((sym, idx) => (
+                {[
+                  { left: '8%', color: '#22D3EE', w: 6, h: 6, delay: '0ms', rot: '18deg' },
+                  { left: '16%', color: '#FACC15', w: 5, h: 9, delay: '90ms', rot: '-25deg' },
+                  { left: '25%', color: '#A855F7', w: 7, h: 5, delay: '40ms', rot: '32deg' },
+                  { left: '34%', color: '#4ADE80', w: 6, h: 6, delay: '140ms', rot: '-14deg' },
+                  { left: '43%', color: '#FB7185', w: 5, h: 8, delay: '20ms', rot: '22deg' },
+                  { left: '52%', color: '#38BDF8', w: 7, h: 5, delay: '110ms', rot: '-28deg' },
+                  { left: '61%', color: '#FBBF24', w: 6, h: 6, delay: '60ms', rot: '15deg' },
+                  { left: '70%', color: '#CEBDFF', w: 5, h: 9, delay: '160ms', rot: '-20deg' },
+                  { left: '79%', color: '#22D3EE', w: 6, h: 5, delay: '30ms', rot: '26deg' },
+                  { left: '88%', color: '#F8FAFC', w: 5, h: 7, delay: '120ms', rot: '-16deg' },
+                  { left: '21%', color: '#FACC15', w: 5, h: 5, delay: '190ms', rot: '40deg' },
+                  { left: '66%', color: '#4ADE80', w: 6, h: 5, delay: '180ms', rot: '-35deg' },
+                ].map((c, idx) => (
                   <span
                     key={idx}
-                    className="confetti-fall font-pixel text-[13px] text-tertiary"
-                  >
-                    {sym}
-                  </span>
+                    className="confetti-fall absolute top-0 inline-block"
+                    style={{
+                      left: c.left,
+                      width: `${c.w}px`,
+                      height: `${c.h}px`,
+                      backgroundColor: c.color,
+                      animationDelay: c.delay,
+                      rotate: c.rot,
+                    }}
+                  />
                 ))}
               </div>
             )}
@@ -278,19 +319,26 @@ export function InicioScreen({ store }) {
                   : 'translateY(6px)',
               }}
             >
-              <InteractivePet
-                mood={isSleepTime ? 'sleep' : mood}
-                petType={state.petType}
-                primaryHex={state.petPrimaryColor}
-                secondaryHex={state.petSecondaryColor}
-                humanOutfit={state.humanOutfit}
-                humanSkinHex={state.humanSkinColor}
-                humanGender={state.humanGender}
-                humanHairHex={state.humanHairColor}
-                underwater={isInWater}
-                animate={true}
-                floating={shouldFloat}
-              />
+              <div
+                ref={petAnchorRef}
+                className={`w-28 h-28 flex items-center justify-center transition-opacity duration-300 ${
+                  introVis.hideRealPet ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                }`}
+              >
+                <InteractivePet
+                  mood={isSleepTime ? 'sleep' : mood}
+                  petType={state.petType}
+                  primaryHex={state.petPrimaryColor}
+                  secondaryHex={state.petSecondaryColor}
+                  humanOutfit={state.humanOutfit}
+                  humanSkinHex={state.humanSkinColor}
+                  humanGender={state.humanGender}
+                  humanHairHex={state.humanHairColor}
+                  underwater={isInWater}
+                  animate={!introVis.hideRealPet}
+                  floating={shouldFloat}
+                />
+              </div>
             </div>
 
             {/* Contador 1.0 / 3.0 L */}
@@ -323,7 +371,11 @@ export function InicioScreen({ store }) {
         </section>
 
         {/* Registro rápido (4 columnas: Vaso, Botella, Termo, + OTRO) */}
-        <section aria-label="Registro rápido de agua" className="w-full flex flex-col gap-2.5">
+        <section
+          ref={presetsSectionRef}
+          aria-label="Registro rápido de agua"
+          className="relative w-full flex flex-col gap-2.5"
+        >
           <div className="flex items-center justify-between">
             <h2 className="font-pixel text-[13px] text-on-surface">Registro rápido</h2>
 
@@ -546,6 +598,49 @@ export function InicioScreen({ store }) {
         onClose={() => setShowStreakModal(false)}
         store={store}
       />
+
+      <FirstTimeIntroOverlay
+        store={store}
+        petAnchorRef={petAnchorRef}
+        onIntroVisibilityChange={setIntroVis}
+      />
+
+      {showInicioGuide && guideStep === 0 && (
+        <PixelGuideBubble
+          targetRef={petSectionRef}
+          step={1}
+          totalSteps={3}
+          title="Tu pet"
+          text="Para que tu mascota esté feliz y radiante, tomá agua durante el día. ¡También podés tocarla!"
+          position="bottom"
+          onNext={() => setGuideStep(1)}
+          onSkip={finishInicioGuide}
+        />
+      )}
+      {showInicioGuide && guideStep === 1 && (
+        <PixelGuideBubble
+          targetRef={presetsSectionRef}
+          step={2}
+          totalSteps={3}
+          title="Envases rápidos"
+          text="Tocá Vaso, Botella, Termo u Otro para sumar agua en un segundo. Podés cambiar sus ml en Ajustes."
+          position="top"
+          onNext={() => setGuideStep(2)}
+          onSkip={finishInicioGuide}
+        />
+      )}
+      {showInicioGuide && guideStep === 2 && (
+        <PixelGuideBubble
+          targetRef={streakRef}
+          step={3}
+          totalSteps={3}
+          title="Tus rachas"
+          text="Al llegar al 80% de tu meta asegurás tu racha diaria. Empezás con 2 escudos que salvan tu racha si un día fallás."
+          position="bottom"
+          onNext={finishInicioGuide}
+          onSkip={finishInicioGuide}
+        />
+      )}
     </>
   );
 }

@@ -1,4 +1,7 @@
+import { useRef } from 'react';
 import { AxoSprite } from '../components/AxoSprite';
+import { PixelGuideBubble } from '../components/PixelGuideBubble';
+import { hasLocalPushSubscription } from '../utils/webPush';
 
 export function PerfilMetaScreen({
   store,
@@ -8,8 +11,16 @@ export function PerfilMetaScreen({
   onOpenProfile,
 }) {
   const { state, accountEmail, petDisplayName, baseGoalMl } = store;
+  const remindersBtnRef = useRef(null);
+  const showAjustesGuide = Boolean(
+    state.hasCompletedOnboarding && state.guidesAccepted && !state.guideAjustesDone
+  );
+  const finishAjustesGuide = () => {
+    store.updateField({ guideAjustesDone: true });
+  };
 
-  const reminderSummary = state.remindersEnabled
+  const isRemindersActive = Boolean(state.remindersEnabled && hasLocalPushSubscription());
+  const reminderSummary = isRemindersActive
     ? `${state.wakeTime} – ${state.sleepTime} · ${state.reminderFrequency}`
     : 'Desactivados';
 
@@ -89,6 +100,7 @@ export function PerfilMetaScreen({
         {categories.map((cat) => (
           <button
             key={cat.id}
+            ref={cat.id === 'reminders' ? remindersBtnRef : undefined}
             type="button"
             onClick={cat.onClick}
             className="mc-btn flex items-center gap-3.5 px-3.5 py-4 text-left w-full"
@@ -110,6 +122,19 @@ export function PerfilMetaScreen({
           </button>
         ))}
       </main>
+
+      {showAjustesGuide && (
+        <PixelGuideBubble
+          targetRef={remindersBtnRef}
+          step={1}
+          totalSteps={1}
+          title="Recordatorios"
+          text="Entrá acá para activar las notificaciones y elegir cada cuánto querés que te avisemos para tomar agua."
+          position="bottom"
+          onNext={finishAjustesGuide}
+          nextLabel="¡ENTENDIDO!"
+        />
+      )}
     </>
   );
 }

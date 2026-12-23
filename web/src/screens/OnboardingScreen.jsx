@@ -5,25 +5,24 @@ const FREQ_OPTIONS = ['Cada 1 h', 'Cada 2 h', 'Cada 3 h', 'Si falta agua'];
 
 export function OnboardingScreen({ store }) {
   const { state, completeOnboarding } = store;
-  const [step, setStep] = useState(0); // 0: peso, 1: altura, 2: sueño, 3: frecuencia
+  const [step, setStep] = useState(0); // 0: nombre, 1: peso, 2: altura, 3: sueño
+  const [userName, setUserName] = useState('');
   const [weightKg, setWeightKg] = useState(state.weightKg || 68);
   const [heightCm, setHeightCm] = useState(state.heightCm || 172);
   const [wakeTime, setWakeTime] = useState(state.wakeTime || '07:30');
   const [sleepTime, setSleepTime] = useState(state.sleepTime || '23:00');
-  const [reminderFrequency, setReminderFrequency] = useState(
-    state.reminderFrequency || 'Cada 2 h'
-  );
 
   const handleNext = () => {
     if (step < 3) {
       setStep(step + 1);
     } else {
       completeOnboarding({
+        userName: userName.trim() || state.userName,
         weightKg,
         heightCm,
         wakeTime,
         sleepTime,
-        reminderFrequency,
+        reminderFrequency: state.reminderFrequency || 'Cada 2 h',
       });
     }
   };
@@ -59,6 +58,32 @@ export function OnboardingScreen({ store }) {
           <>
             <div className="flex flex-col gap-1">
               <h1 className="font-pixel text-[16px] text-on-surface">
+                ¿Cómo te llamás?
+              </h1>
+              <p className="font-body text-body-sm text-on-surface-variant">
+                Así te saludará tu mascota todos los días.
+              </p>
+            </div>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-body-sm text-on-surface-variant">
+                Tu nombre o apodo
+              </span>
+              <input
+                type="text"
+                maxLength="20"
+                placeholder="Ej: Manu"
+                value={userName}
+                onChange={(e) => setUserName(e.target.value)}
+                className="mc-input w-full px-3 py-3 font-body text-body-md text-on-surface text-center"
+              />
+            </label>
+          </>
+        )}
+
+        {step === 1 && (
+          <>
+            <div className="flex flex-col gap-1">
+              <h1 className="font-pixel text-[16px] text-on-surface">
                 ¿Cuánto pesas?
               </h1>
               <p className="font-body text-body-sm text-on-surface-variant">
@@ -81,7 +106,7 @@ export function OnboardingScreen({ store }) {
           </>
         )}
 
-        {step === 1 && (
+        {step === 2 && (
           <>
             <div className="flex flex-col gap-1">
               <h1 className="font-pixel text-[16px] text-on-surface">
@@ -107,7 +132,7 @@ export function OnboardingScreen({ store }) {
           </>
         )}
 
-        {step === 2 && (
+        {step === 3 && (
           <>
             <div className="flex flex-col gap-1">
               <h1 className="font-pixel text-[16px] text-on-surface">
@@ -140,36 +165,6 @@ export function OnboardingScreen({ store }) {
                   className="mc-input w-full px-3 py-2.5 font-mono text-mono-sm text-on-surface"
                 />
               </label>
-            </div>
-          </>
-        )}
-
-        {step === 3 && (
-          <>
-            <div className="flex flex-col gap-1">
-              <h1 className="font-pixel text-[16px] text-on-surface">
-                ¿Cada cuánto te avisamos?
-              </h1>
-              <p className="font-body text-body-sm text-on-surface-variant">
-                Elige la frecuencia de tus recordatorios.
-              </p>
-            </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              {FREQ_OPTIONS.map((freq) => {
-                const active = reminderFrequency === freq;
-                return (
-                  <button
-                    key={freq}
-                    type="button"
-                    onClick={() => setReminderFrequency(freq)}
-                    className={`mc-btn py-3 px-2 font-pixel text-[10px] ${
-                      active ? 'mc-btn-primary' : 'text-on-surface-variant'
-                    }`}
-                  >
-                    {freq}
-                  </button>
-                );
-              })}
             </div>
           </>
         )}

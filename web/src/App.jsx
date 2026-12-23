@@ -108,9 +108,8 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => handleSelectTab(item.id)}
-                className={`mc-btn px-3 py-2.5 flex items-center gap-2.5 text-left transition-all ${
-                  active ? 'mc-btn-primary' : 'text-on-surface-variant hover:text-on-surface'
-                }`}
+                className={`mc-btn px-3 py-2.5 flex items-center gap-2.5 text-left transition-all ${active ? 'mc-btn-primary' : 'text-on-surface-variant hover:text-on-surface'
+                  }`}
               >
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                   {item.icon}
@@ -133,9 +132,8 @@ export default function App() {
 
       <div
         key={viewKey}
-        className={`relative z-10 flex flex-col gap-gutter-xl md:flex-1 md:min-w-0 ${
-          slideDir === 'right' ? 'screen-anim-right' : 'screen-anim-left'
-        }`}
+        className={`relative z-20 flex flex-col gap-gutter-xl md:flex-1 md:min-w-0 ${slideDir === 'right' ? 'screen-anim-right' : 'screen-anim-left'
+          }`}
       >
         {activeTab === 'inicio' && <InicioScreen store={store} />}
         {activeTab === 'historial' && <HistorialScreen store={store} />}
@@ -163,7 +161,7 @@ export default function App() {
       </div>
 
       {/* Barra inferior solo en móvil */}
-      <div className="md:hidden">
+      <div className="md:hidden relative z-10">
         <BottomNav activeTab={activeTab} onSelect={handleSelectTab} />
       </div>
     </div>

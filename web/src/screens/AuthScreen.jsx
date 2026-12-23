@@ -45,7 +45,7 @@ export function AuthScreen({ store }) {
           AXO HIDRATACIÓN
         </h1>
         <p className="font-body text-body-sm text-on-surface-variant">
-          En navegador inicia con tu cuenta. Tu sesión quedará siempre abierta.
+          Cuida tu mascota pixelada mientras construyes el hábito diario de tomar agua.
         </p>
       </div>
 

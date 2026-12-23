@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StreakBadge, ThemeToggleButton } from '../components/CommonUI';
 import { formatDateKey } from '../hooks/useAxoStore';
 import { triggerScreenEntrySplash } from '../utils/pixelWaterSplash';
+import { PixelGuideBubble } from '../components/PixelGuideBubble';
 
 const SHORT_MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const FULL_MONTHS = [
@@ -22,6 +23,13 @@ const DAY_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
 export function HistorialScreen({ store }) {
   const { state, baseGoalMl, effectiveGoalMl, streakDays, bestStreakDays, setDayIntake } = store;
+  const weeklySectionRef = useRef(null);
+  const showHistorialGuide = Boolean(
+    state.hasCompletedOnboarding && state.guidesAccepted && !state.guideHistorialDone
+  );
+  const finishHistorialGuide = () => {
+    store.updateField({ guideHistorialDone: true });
+  };
 
   useEffect(() => {
     triggerScreenEntrySplash();
@@ -143,7 +151,23 @@ export function HistorialScreen({ store }) {
         </section>
 
         {/* Gráfico de barras semanal estilo bloques */}
-        <section aria-label="Consumo de la semana" className="mc-panel p-5 flex flex-col gap-gutter-lg">
+        <section
+          ref={weeklySectionRef}
+          aria-label="Consumo de la semana"
+          className="relative mc-panel p-5 flex flex-col gap-gutter-lg"
+        >
+          {showHistorialGuide && (
+            <PixelGuideBubble
+              targetRef={weeklySectionRef}
+              step={1}
+              totalSteps={1}
+              title="Tu progreso"
+              text="Acá ves tu consumo semanal y tu calendario del mes. Tocá cualquier día del calendario para ver o editar tus tomas."
+              position="bottom"
+              onNext={finishHistorialGuide}
+              nextLabel="¡ENTENDIDO!"
+            />
+          )}
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-pixel text-[13px] text-on-surface">Consumo semanal</h2>
             <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">

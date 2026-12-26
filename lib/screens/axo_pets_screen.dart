@@ -20,6 +20,7 @@ class AxoPetsScreen extends StatefulWidget {
 
 class _AxoPetsScreenState extends State<AxoPetsScreen> {
   late String _petType;
+  late TextEditingController _petNameCtrl;
   late String _primaryColor;
   late String _secondaryColor;
   late String _outfit;
@@ -57,6 +58,7 @@ class _AxoPetsScreenState extends State<AxoPetsScreen> {
     super.initState();
     final s = widget.store;
     _petType = s.petType;
+    _petNameCtrl = TextEditingController(text: s.petName);
     _primaryColor = s.petPrimaryColor;
     _secondaryColor = s.petSecondaryColor;
     _outfit = s.humanOutfit;
@@ -65,9 +67,22 @@ class _AxoPetsScreenState extends State<AxoPetsScreen> {
     _hairColor = s.humanHairColor;
   }
 
+  @override
+  void dispose() {
+    _petNameCtrl.dispose();
+    super.dispose();
+  }
+
+  String _effectivePreviewName() {
+    final custom = _petNameCtrl.text.trim();
+    if (custom.isNotEmpty) return custom;
+    return widget.store.defaultPetNameForType(_petType);
+  }
+
   bool get _hasChanges {
     final s = widget.store;
     return _petType != s.petType ||
+        _petNameCtrl.text.trim() != s.petName.trim() ||
         _primaryColor != s.petPrimaryColor ||
         _secondaryColor != s.petSecondaryColor ||
         _outfit != s.humanOutfit ||
@@ -87,7 +102,7 @@ class _AxoPetsScreenState extends State<AxoPetsScreen> {
         backgroundColor: AxoColors.surfaceContainer,
         title: Text('¿Salir sin guardar?', style: AxoColors.pixel(size: 14)),
         content: Text(
-          'Tienes cambios sin guardar en tu Pet. Si sales ahora se perderán.',
+          'Tienes cambios sin guardar en tu Mascota. Si sales ahora se perderán.',
           style: AxoColors.jakarta(size: 13, color: AxoColors.onSurfaceVariant),
         ),
         actions: [
@@ -110,6 +125,7 @@ class _AxoPetsScreenState extends State<AxoPetsScreen> {
   Future<void> _save() async {
     await widget.store.updatePet(
       type: _petType,
+      name: _petNameCtrl.text.trim(),
       primaryColor: _primaryColor,
       secondaryColor: _secondaryColor,
       outfit: _outfit,
@@ -148,7 +164,7 @@ class _AxoPetsScreenState extends State<AxoPetsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Pets',
+                          'Mascotas',
                           style: AxoColors.pixel(
                             size: 19,
                             color: AxoColors.onSurface,
@@ -156,7 +172,7 @@ class _AxoPetsScreenState extends State<AxoPetsScreen> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          'Elige y personaliza tu único pet activo',
+                          'Elige y personaliza tu única mascota activa',
                           style: AxoColors.jakarta(
                             size: 12,
                             weight: FontWeight.w500,
@@ -181,12 +197,12 @@ class _AxoPetsScreenState extends State<AxoPetsScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Vista previa',
+                                'Mascota activa: ${_effectivePreviewName()}',
                                 style: AxoColors.pixel(size: 13),
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'Solo puedes llevar 1 pet a la vez',
+                                'Solo puedes llevar 1 mascota a la vez',
                                 style: AxoColors.jakarta(
                                   size: 12,
                                   color: AxoColors.onSurfaceVariant,
@@ -216,6 +232,82 @@ class _AxoPetsScreenState extends State<AxoPetsScreen> {
                             size: 56,
                           ),
                         ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Nombre de tu mascota',
+                      style: AxoColors.jakarta(
+                        size: 12,
+                        weight: FontWeight.w600,
+                        color: AxoColors.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _petNameCtrl,
+                            maxLength: 20,
+                            onChanged: (_) => setState(() {
+                              _savedFeedback = false;
+                            }),
+                            style: AxoColors.jakarta(
+                              size: 13,
+                              weight: FontWeight.w600,
+                              color: AxoColors.onSurface,
+                            ),
+                            decoration: InputDecoration(
+                              counterText: '',
+                              isDense: true,
+                              hintText:
+                                  'Ej: ${widget.store.defaultPetNameForType(_petType)}',
+                              hintStyle: AxoColors.jakarta(
+                                size: 12,
+                                color: AxoColors.outline,
+                              ),
+                              filled: true,
+                              fillColor: AxoColors.surfaceContainerLowest,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 10,
+                              ),
+                              enabledBorder: const OutlineInputBorder(
+                                borderRadius: BorderRadius.zero,
+                                borderSide: BorderSide(
+                                  color: AxoColors.outlineVariant,
+                                  width: 2,
+                                ),
+                              ),
+                              focusedBorder: const OutlineInputBorder(
+                                borderRadius: BorderRadius.zero,
+                                borderSide: BorderSide(
+                                  color: AxoColors.primary,
+                                  width: 2,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (_petNameCtrl.text.trim().isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          McButton(
+                            onTap: () => setState(() {
+                              _petNameCtrl.clear();
+                              _savedFeedback = false;
+                            }),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 10,
+                            ),
+                            child: const Icon(
+                              Icons.restart_alt_rounded,
+                              size: 16,
+                              color: AxoColors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 16),

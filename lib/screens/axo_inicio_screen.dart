@@ -8,10 +8,27 @@ import 'package:tomatelo/widgets/interactive_pet.dart';
 import 'package:tomatelo/widgets/pixel_water_circle.dart';
 import 'package:tomatelo/widgets/pixel_water_splash.dart';
 
-class AxoInicioScreen extends StatelessWidget {
+class AxoInicioScreen extends StatefulWidget {
   final AxoStore store;
 
   const AxoInicioScreen({super.key, required this.store});
+
+  @override
+  State<AxoInicioScreen> createState() => _AxoInicioScreenState();
+}
+
+class _AxoInicioScreenState extends State<AxoInicioScreen> {
+  int _drinkTriggerId = 0;
+  String _drinkVessel = 'Vaso';
+
+  AxoStore get store => widget.store;
+
+  void _triggerDrink(String vessel) {
+    setState(() {
+      _drinkTriggerId++;
+      _drinkVessel = vessel;
+    });
+  }
 
   String _formattedSpanishDate(DateTime dt) {
     const weekdays = [
@@ -108,6 +125,7 @@ class AxoInicioScreen extends StatelessWidget {
     );
     ctrl.dispose();
     if (result != null && result > 0) {
+      _triggerDrink('Otro');
       await store.addWater(result, label: 'Otro');
     }
   }
@@ -285,45 +303,7 @@ class AxoInicioScreen extends StatelessWidget {
                                   child: PixelWaterCircle(
                                     progress: animatedProgress,
                                     currentMl: store.currentMl,
-                                  ),
-                                ),
-                                // Línea punteada al 80%
-                                Positioned(
-                                  top: 44,
-                                  left: 0,
-                                  right: 0,
-                                  child: Opacity(
-                                    opacity: 0.65,
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          child: Container(
-                                            height: 1,
-                                            color: AxoColors.outlineVariant
-                                                .withValues(alpha: 0.5),
-                                          ),
-                                        ),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 6,
-                                            vertical: 2,
-                                          ),
-                                          color: (store.effectiveIsDarkMode
-                                                  ? AxoColors.surface
-                                                  : Colors.white)
-                                              .withValues(alpha: 0.85),
-                                          child: Text(
-                                            '80% RACHA ⭐',
-                                            style: AxoColors.pixel(
-                                              size: 8,
-                                              color: store.effectiveIsDarkMode
-                                                  ? AxoColors.onSurface
-                                                  : const Color(0xFF0F172A),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                    progressPercent: pct,
                                   ),
                                 ),
                                 if (child != null) child,
@@ -366,6 +346,8 @@ class AxoInicioScreen extends StatelessWidget {
                                       underwater: isInWater,
                                       animate: shouldFloat,
                                       size: 86,
+                                      drinkTriggerId: _drinkTriggerId,
+                                      drinkVessel: _drinkVessel,
                                     ),
                                   );
                                 },
@@ -522,8 +504,10 @@ class AxoInicioScreen extends StatelessWidget {
                       icon: Icons.local_drink_outlined,
                       mlText: '+${store.presetVaso} ml',
                       label: 'Vaso',
-                      onAdd: () =>
-                          store.addWater(store.presetVaso, label: 'Vaso'),
+                      onAdd: () {
+                        _triggerDrink('Vaso');
+                        store.addWater(store.presetVaso, label: 'Vaso');
+                      },
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -532,8 +516,10 @@ class AxoInicioScreen extends StatelessWidget {
                       icon: Icons.water_drop_outlined,
                       mlText: '+${store.presetBotella} ml',
                       label: 'Botella',
-                      onAdd: () =>
-                          store.addWater(store.presetBotella, label: 'Botella'),
+                      onAdd: () {
+                        _triggerDrink('Botella');
+                        store.addWater(store.presetBotella, label: 'Botella');
+                      },
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -542,8 +528,10 @@ class AxoInicioScreen extends StatelessWidget {
                       icon: Icons.sports_bar_outlined,
                       mlText: '+${store.presetTermo} ml',
                       label: 'Termo',
-                      onAdd: () =>
-                          store.addWater(store.presetTermo, label: 'Termo'),
+                      onAdd: () {
+                        _triggerDrink('Termo');
+                        store.addWater(store.presetTermo, label: 'Termo');
+                      },
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -625,7 +613,9 @@ class AxoInicioScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Suma +500 ml extra a tu meta',
+                            store.climateMode == 'heat'
+                                ? 'Modo verano/calor activo en tu meta'
+                                : 'Suma +${store.heatBoostMl} ml extra (~25 °C+)',
                             style: AxoColors.jakarta(
                               size: 12,
                               weight: FontWeight.w500,

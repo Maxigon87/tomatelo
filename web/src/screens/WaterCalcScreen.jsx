@@ -1,29 +1,51 @@
 import { useState, useMemo } from 'react';
 import { UnsavedChangesModal } from '../components/UnsavedChangesModal';
+import { calculateWaterGoalMl } from '../hooks/useAxoStore';
 
 export function WaterCalcScreen({ store, onBack }) {
   const { state, updateField } = store;
 
   const [weight, setWeight] = useState(state.weightKg);
   const [height, setHeight] = useState(state.heightCm);
+  const [sex, setSex] = useState(state.userSex || state.humanGender || 'male');
   const [activity, setActivity] = useState(state.activityBonus);
+  const [climate, setClimate] = useState(state.climateMode || 'normal');
+  const [customGoalMl, setCustomGoalMl] = useState(
+    Number.isFinite(Number(state.customGoalMl)) && Number(state.customGoalMl) >= 1000
+      ? Math.round(Number(state.customGoalMl) / 100) * 100
+      : null
+  );
   const [vaso, setVaso] = useState(state.presetVaso);
   const [botella, setBotella] = useState(state.presetBotella);
   const [termo, setTermo] = useState(state.presetTermo);
   const [savedMsg, setSavedMsg] = useState(false);
   const [showUnsavedModal, setShowUnsavedModal] = useState(false);
 
-  const previewGoalMl = useMemo(() => {
-    const w = Math.max(30, Number(weight) || 68);
-    const h = Math.max(120, Number(height) || 172);
-    const raw = Math.round((w * 32 + (h - 150) * 2 + (Number(activity) || 0)) / 50) * 50;
-    return Math.max(1500, raw);
-  }, [weight, height, activity]);
+  const recommendedGoalMl = useMemo(() => {
+    return calculateWaterGoalMl({
+      weightKg: weight,
+      heightCm: height,
+      sex,
+      activityBonus: activity,
+      isHeat: climate === 'heat',
+    });
+  }, [weight, height, sex, activity, climate]);
+
+  const previewGoalMl =
+    customGoalMl !== null && customGoalMl >= 1000 ? customGoalMl : recommendedGoalMl;
+
+  const storedCustom =
+    Number.isFinite(Number(state.customGoalMl)) && Number(state.customGoalMl) >= 1000
+      ? Math.round(Number(state.customGoalMl) / 100) * 100
+      : null;
 
   const hasChanges =
     Number(weight) !== Number(state.weightKg) ||
     Number(height) !== Number(state.heightCm) ||
+    sex !== (state.userSex || state.humanGender || 'male') ||
     Number(activity) !== Number(state.activityBonus) ||
+    climate !== (state.climateMode || 'normal') ||
+    customGoalMl !== storedCustom ||
     Number(vaso) !== Number(state.presetVaso) ||
     Number(botella) !== Number(state.presetBotella) ||
     Number(termo) !== Number(state.presetTermo);
@@ -40,7 +62,13 @@ export function WaterCalcScreen({ store, onBack }) {
     updateField({
       weightKg: Math.max(30, Number(weight) || 68),
       heightCm: Math.max(120, Number(height) || 172),
+      userSex: sex,
       activityBonus: Number(activity) || 0,
+      climateMode: climate,
+      customGoalMl:
+        customGoalMl !== null && customGoalMl >= 1000
+          ? Math.max(1000, Math.min(6000, Math.round(customGoalMl / 100) * 100))
+          : null,
       presetVaso: Math.max(50, Number(vaso) || 250),
       presetBotella: Math.max(50, Number(botella) || 500),
       presetTermo: Math.max(50, Number(termo) || 750),
@@ -53,6 +81,12 @@ export function WaterCalcScreen({ store, onBack }) {
     { label: 'Moderada', bonus: 300 },
     { label: 'Intensa', bonus: 600 },
   ];
+
+  const adjustManualGoal = (deltaMl) => {
+    const next = Math.max(1000, Math.min(6000, previewGoalMl + deltaMl));
+    setCustomGoalMl(Math.round(next / 100) * 100);
+    setSavedMsg(false);
+  };
 
   return (
     <>
@@ -72,7 +106,7 @@ export function WaterCalcScreen({ store, onBack }) {
             Calcular agua
           </h1>
           <p className="font-body text-body-sm text-on-surface-variant">
-            Calculadora de meta y botones rápidos
+            Meta diaria realista y botones rápidos
           </p>
         </div>
       </header>
@@ -81,10 +115,15 @@ export function WaterCalcScreen({ store, onBack }) {
         <article className="mc-panel-cyan p-5 flex items-center justify-between gap-4">
           <div className="flex flex-col gap-0.5">
             <span className="font-body text-body-sm text-on-surface-variant">
-              Meta diaria recomendada
+              {customGoalMl !== null ? 'Meta diaria manual activa' : 'Meta diaria recomendada'}
             </span>
             <span className="font-pixel text-[22px] text-primary tabular-nums">
-              {previewGoalMl.toLocaleString('en-US')} ml
+              {(previewGoalMl / 1000).toFixed(1)} L
+            </span>
+            <span className="font-body text-[11px] text-on-surface-variant tabular-nums">
+              {customGoalMl !== null
+                ? `${previewGoalMl.toLocaleString('en-US')} ml · Sugerida: ${(recommendedGoalMl / 1000).toFixed(1)} L`
+                : `${previewGoalMl.toLocaleString('en-US')} ml · 80% asegura tu racha`}
             </span>
           </div>
           <span className="inline-flex items-center bg-primary-container/18 border border-primary text-primary px-2.5 py-1 font-pixel text-[11px] tabular-nums">
@@ -131,6 +170,34 @@ export function WaterCalcScreen({ store, onBack }) {
           </div>
 
           <div className="flex flex-col gap-2">
+            <span className="font-label text-body-md text-on-surface">Sexo biológico</span>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Sexo biológico">
+              {[
+                { id: 'female', label: 'Mujer' },
+                { id: 'male', label: 'Hombre' },
+              ].map((opt) => {
+                const active = sex === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setSex(opt.id);
+                      setSavedMsg(false);
+                    }}
+                    className={`mc-btn py-2 px-2 font-pixel text-[10px] ${
+                      active ? 'mc-btn-primary' : 'text-on-surface-variant'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2">
             <span className="font-label text-body-md text-on-surface">Nivel de actividad</span>
             <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Nivel de actividad">
               {activityOptions.map((opt) => {
@@ -153,6 +220,82 @@ export function WaterCalcScreen({ store, onBack }) {
                 );
               })}
             </div>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <span className="font-label text-body-md text-on-surface">Clima habitual</span>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Clima habitual">
+              {[
+                { id: 'normal', label: 'Normal' },
+                { id: 'heat', label: 'Verano / Calor' },
+              ].map((opt) => {
+                const active = climate === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setClimate(opt.id);
+                      setSavedMsg(false);
+                    }}
+                    className={`mc-btn py-2 px-2 font-pixel text-[10px] ${
+                      active ? 'mc-btn-primary' : 'text-on-surface-variant'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        <section
+          aria-label="Ajuste manual de meta diaria"
+          className="mc-panel p-5 flex flex-col gap-3"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-pixel text-[13px] text-on-surface">Meta manual (opcional)</h2>
+            {customGoalMl !== null && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomGoalMl(null);
+                  setSavedMsg(false);
+                }}
+                className="font-body text-[11px] font-bold text-primary hover:underline cursor-pointer"
+              >
+                Usar sugerida ({(recommendedGoalMl / 1000).toFixed(1)} L)
+              </button>
+            )}
+          </div>
+          <p className="font-body text-body-sm text-on-surface-variant">
+            Ajusta tu meta en pasos limpios de 0.1 L (100 ml).
+          </p>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => adjustManualGoal(-100)}
+              className="mc-btn px-3 py-2.5 font-pixel text-[10px] text-secondary shrink-0"
+            >
+              -0.1 L
+            </button>
+            <div
+              className={`flex-1 py-2 px-2 text-center bg-surface-container-lowest border-2 font-mono text-mono-sm font-bold text-on-surface tabular-nums ${
+                customGoalMl !== null ? 'border-primary' : 'border-outline-variant'
+              }`}
+            >
+              {(previewGoalMl / 1000).toFixed(1)} L ({previewGoalMl.toLocaleString('en-US')} ml)
+            </div>
+            <button
+              type="button"
+              onClick={() => adjustManualGoal(100)}
+              className="mc-btn px-3 py-2.5 font-pixel text-[10px] text-primary shrink-0"
+            >
+              +0.1 L
+            </button>
           </div>
         </section>
 

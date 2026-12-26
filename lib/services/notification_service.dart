@@ -55,25 +55,31 @@ class NotificationService {
     }
   }
 
-  Future<void> scheduleHydrationReminder({required int minutes}) async {
+  Future<void> scheduleHydrationReminder({
+    required int minutes,
+    String? petName,
+  }) async {
     try {
       if (kIsWeb || Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
         await cancelHydrationReminder();
 
         final safeMinutes = _sanitizeMinutes(minutes);
+        final companion = (petName != null && petName.trim().isNotEmpty)
+            ? petName.trim()
+            : 'Tu mascota';
         final messages = <String>[
-          'Tu botella te extraña 💧 ¡Hora de un sorbito feliz!',
-          'Mini pausa acuática 🚰 Tu yo del futuro te lo agradecerá.',
-          '¡Ping de hidratación! 😄 Un vaso y seguimos brillando.',
-          'Agüita time 🥤 Un brindis por esa energía bonita.',
-          'Recordatorio amistoso: tu cuerpo pide agua con cariño 💙',
+          '$companion tiene un poquito de sed 💧 ¡Hora de un sorbo!',
+          'Mini pausa acuática 🚰 $companion cuida tu racha de hoy.',
+          '¡Ping de hidratación! 😄 Un vaso para ti y alegría para $companion.',
+          'Agüita fresca 🥤 Un brindis por tu energía de hoy.',
+          'Recordatorio de $companion: tu cuerpo pide agua con cariño 💙',
         ];
 
         await AwesomeNotifications().createNotification(
           content: NotificationContent(
             id: _reminderId,
             channelKey: _channelKey,
-            title: 'Tomatelo te cuida',
+            title: 'Recordatorio de $companion',
             body: messages[(safeMinutes ~/ 15) % messages.length],
             notificationLayout: NotificationLayout.Default,
           ),

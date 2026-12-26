@@ -271,7 +271,7 @@ export function FirstTimeIntroOverlay({ store, petAnchorRef, onIntroVisibilityCh
               ¿Querés ver las guías?
             </h2>
             <p className="font-pixel text-[9.5px] leading-relaxed text-on-surface-variant">
-              Te explicamos en segundos cómo cuidar a tu pet, sumar agua, mantener tu racha y activar avisos.
+              Te explicamos en segundos cómo cuidar a tu mascota, sumar agua, mantener tu racha y activar avisos.
             </p>
           </div>
 

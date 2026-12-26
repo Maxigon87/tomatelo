@@ -28,6 +28,7 @@ export function PetsScreen({ store, onBack }) {
   const { state, updateField } = store;
 
   const [draftType, setDraftType] = useState(state.petType);
+  const [draftName, setDraftName] = useState(state.petName || '');
   const [draftPrimary, setDraftPrimary] = useState(state.petPrimaryColor);
   const [draftSecondary, setDraftSecondary] = useState(state.petSecondaryColor);
   const [draftOutfit, setDraftOutfit] = useState(state.humanOutfit);
@@ -39,6 +40,7 @@ export function PetsScreen({ store, onBack }) {
 
   const hasChanges =
     draftType !== state.petType ||
+    draftName.trim() !== (state.petName || '').trim() ||
     draftPrimary !== state.petPrimaryColor ||
     draftSecondary !== state.petSecondaryColor ||
     draftOutfit !== state.humanOutfit ||
@@ -54,13 +56,19 @@ export function PetsScreen({ store, onBack }) {
     setShowUnsavedModal(true);
   };
 
+  const defaultNameForDraft =
+    draftType === 'human'
+      ? state.userName || 'Sofía'
+      : PET_CATALOG.find((p) => p.id === draftType)?.name || 'Axo';
+
+  const activeName = draftName.trim() || defaultNameForDraft;
+
   const handleSave = () => {
-    const nextPetName =
-      draftType === 'human'
-        ? state.userName || 'Sofía'
-        : PET_CATALOG.find((p) => p.id === draftType)?.name || 'Axo';
+    const cleanName = draftName.trim();
+    const nextPetName = cleanName || defaultNameForDraft;
     updateField({
       petType: draftType,
+      petName: cleanName,
       petPrimaryColor: draftPrimary,
       petSecondaryColor: draftSecondary,
       humanOutfit: draftOutfit,
@@ -68,10 +76,10 @@ export function PetsScreen({ store, onBack }) {
       humanGender: draftGender,
       humanHairColor: draftHair,
     });
-    if (state.remindersEnabled && store.accountEmail && hasLocalPushSubscription()) {
+    if (store.accountEmail && (state.remindersEnabled || hasLocalPushSubscription())) {
       syncReminderSettingsToFirestore({
         email: store.accountEmail,
-        remindersEnabled: true,
+        remindersEnabled: Boolean(state.remindersEnabled),
         wakeTime: state.wakeTime,
         sleepTime: state.sleepTime,
         reminderFrequency: state.reminderFrequency,
@@ -81,11 +89,6 @@ export function PetsScreen({ store, onBack }) {
     }
     setSavedMsg(true);
   };
-
-  const activeName =
-    draftType === 'human'
-      ? state.userName || 'Sofía'
-      : PET_CATALOG.find((p) => p.id === draftType)?.name || 'Axo';
 
   return (
     <>
@@ -101,22 +104,22 @@ export function PetsScreen({ store, onBack }) {
           </span>
         </button>
         <div className="flex flex-col gap-0.5">
-          <h1 className="font-pixel text-[19px] text-on-surface text-balance">Pets</h1>
+          <h1 className="font-pixel text-[19px] text-on-surface text-balance">Mascotas</h1>
           <p className="font-body text-body-sm text-on-surface-variant">
-            Elige y personaliza tu único pet activo
+            Elige y personaliza tu única mascota activa
           </p>
         </div>
       </header>
 
       <main className="flex flex-col gap-gutter-xl">
-        <section aria-label="Selector y editor de Pet" className="mc-panel p-5 flex flex-col gap-4">
+        <section aria-label="Selector y editor de Mascota" className="mc-panel p-5 flex flex-col gap-4">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex flex-col gap-0.5">
-              <h2 className="font-pixel text-[13px] text-on-surface">
-                Pet activo: {activeName}
+            <div className="flex flex-col gap-0.5 min-w-0">
+              <h2 className="font-pixel text-[13px] text-on-surface truncate">
+                Mascota activa: {activeName}
               </h2>
               <p className="font-body text-body-sm text-on-surface-variant">
-                Solo puedes llevar 1 pet a la vez
+                Solo puedes llevar 1 mascota a la vez
               </p>
             </div>
             <div className="w-16 h-16 p-1.5 bg-surface-container-lowest border-2 border-primary shrink-0">
@@ -130,6 +133,42 @@ export function PetsScreen({ store, onBack }) {
                 humanGender={draftGender}
                 humanHairHex={draftHair}
               />
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="pet-custom-name" className="font-body text-body-sm font-semibold text-on-surface-variant">
+              Nombre de tu mascota
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                id="pet-custom-name"
+                type="text"
+                maxLength={20}
+                placeholder={`Ej: ${defaultNameForDraft}`}
+                value={draftName}
+                onChange={(e) => {
+                  setDraftName(e.target.value);
+                  setSavedMsg(false);
+                }}
+                className="mc-input flex-1 px-3 py-2 font-body text-body-sm font-semibold text-on-surface"
+              />
+              {draftName.trim() !== '' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraftName('');
+                    setSavedMsg(false);
+                  }}
+                  title="Restaurar nombre por defecto"
+                  aria-label="Restaurar nombre por defecto"
+                  className="mc-btn px-2.5 py-2 text-on-surface-variant hover:text-on-surface inline-flex items-center justify-center"
+                >
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                    restart_alt
+                  </span>
+                </button>
+              )}
             </div>
           </div>
 

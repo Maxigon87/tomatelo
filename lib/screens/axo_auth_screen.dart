@@ -18,6 +18,7 @@ class _AxoAuthScreenState extends State<AxoAuthScreen> {
   final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
   bool _isRegister = false;
+  bool _obscurePassword = true;
   bool _loading = false;
   String? _feedbackMessage;
   bool _isSuccessFeedback = false;
@@ -188,7 +189,22 @@ class _AxoAuthScreenState extends State<AxoAuthScreen> {
                         _McTextField(
                           controller: _passCtrl,
                           hintText: '••••••',
-                          obscureText: true,
+                          obscureText: _obscurePassword,
+                          suffixIcon: IconButton(
+                            onPressed: () => setState(
+                              () => _obscurePassword = !_obscurePassword,
+                            ),
+                            tooltip: _obscurePassword
+                                ? 'Mostrar contraseña'
+                                : 'Ocultar contraseña',
+                            icon: Icon(
+                              _obscurePassword
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                              size: 18,
+                              color: AxoColors.onSurfaceVariant,
+                            ),
+                          ),
                         ),
 
                         if (_feedbackMessage != null) ...[
@@ -303,12 +319,14 @@ class _McTextField extends StatelessWidget {
   final String hintText;
   final bool obscureText;
   final TextInputType? keyboardType;
+  final Widget? suffixIcon;
 
   const _McTextField({
     required this.controller,
     required this.hintText,
     this.obscureText = false,
     this.keyboardType,
+    this.suffixIcon,
   });
 
   @override
@@ -324,6 +342,11 @@ class _McTextField extends StatelessWidget {
         hintStyle: AxoColors.mono(
           size: 13,
           color: AxoColors.outline,
+        ),
+        suffixIcon: suffixIcon,
+        suffixIconConstraints: const BoxConstraints(
+          minWidth: 40,
+          minHeight: 40,
         ),
         filled: true,
         fillColor: AxoColors.surfaceContainerLowest,

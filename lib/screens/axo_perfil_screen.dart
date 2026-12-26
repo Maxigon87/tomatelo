@@ -60,11 +60,11 @@ class AxoPerfilScreen extends StatelessWidget {
               ),
               const SizedBox(height: 22),
 
-              // Categoría 1: PETS
+              // Categoría 1: MASCOTAS
               _SettingsCategoryButton(
-                title: 'PETS',
+                title: 'MASCOTAS',
                 subtitle:
-                    'Activo: ${store.petDisplayName} · Colores y ropa',
+                    'Mascota activa: ${store.petDisplayName} · Nombre, colores y ropa',
                 accentColor: AxoColors.primary,
                 leading: AxoPixelSprite(
                   mood: AxoMood.steady,

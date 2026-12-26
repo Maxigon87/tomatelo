@@ -21,6 +21,7 @@ class AxoWaterCalcScreen extends StatefulWidget {
 class _AxoWaterCalcScreenState extends State<AxoWaterCalcScreen> {
   late final TextEditingController _weightCtrl;
   late final TextEditingController _heightCtrl;
+  late final TextEditingController _manualGoalCtrl;
   late final TextEditingController _vasoCtrl;
   late final TextEditingController _botellaCtrl;
   late final TextEditingController _termoCtrl;
@@ -31,6 +32,9 @@ class _AxoWaterCalcScreenState extends State<AxoWaterCalcScreen> {
     final s = widget.store;
     _weightCtrl = TextEditingController(text: s.weightKg.toString());
     _heightCtrl = TextEditingController(text: s.heightCm.toString());
+    _manualGoalCtrl = TextEditingController(
+      text: s.customGoalMl != null ? (s.customGoalMl! / 1000).toStringAsFixed(1) : '',
+    );
     _vasoCtrl = TextEditingController(text: s.presetVaso.toString());
     _botellaCtrl = TextEditingController(text: s.presetBotella.toString());
     _termoCtrl = TextEditingController(text: s.presetTermo.toString());
@@ -40,6 +44,7 @@ class _AxoWaterCalcScreenState extends State<AxoWaterCalcScreen> {
   void dispose() {
     _weightCtrl.dispose();
     _heightCtrl.dispose();
+    _manualGoalCtrl.dispose();
     _vasoCtrl.dispose();
     _botellaCtrl.dispose();
     _termoCtrl.dispose();
@@ -62,8 +67,11 @@ class _AxoWaterCalcScreenState extends State<AxoWaterCalcScreen> {
   @override
   Widget build(BuildContext context) {
     final store = widget.store;
-    final goalMl = store.baseGoalMl;
-    final goalLiters = (goalMl / 1000).toStringAsFixed(1);
+    final recommendedMl = store.recommendedBaseGoalMl;
+    final activeGoalMl = store.baseGoalMl;
+    final hasManualGoal = store.customGoalMl != null;
+    final activeGoalLiters = (activeGoalMl / 1000).toStringAsFixed(1);
+    final recLiters = (recommendedMl / 1000).toStringAsFixed(1);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 118),
@@ -98,7 +106,7 @@ class _AxoWaterCalcScreenState extends State<AxoWaterCalcScreen> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          'Calculadora de meta y botones rápidos',
+                          'Meta diaria realista y botones rápidos',
                           style: AxoColors.jakarta(
                             size: 12,
                             weight: FontWeight.w500,
@@ -112,7 +120,7 @@ class _AxoWaterCalcScreenState extends State<AxoWaterCalcScreen> {
               ),
               const SizedBox(height: 22),
 
-              // Resultado calculado
+              // Resultado calculado / activo
               McPanel(
                 highlightBorder: AxoColors.primary.withValues(alpha: 0.45),
                 child: Row(
@@ -122,7 +130,9 @@ class _AxoWaterCalcScreenState extends State<AxoWaterCalcScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Meta diaria recomendada',
+                            hasManualGoal
+                                ? 'Meta diaria manual activa'
+                                : 'Meta diaria recomendada',
                             style: AxoColors.jakarta(
                               size: 12,
                               weight: FontWeight.w500,
@@ -131,10 +141,20 @@ class _AxoWaterCalcScreenState extends State<AxoWaterCalcScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '${_formatThousands(goalMl)} ml',
+                            '$activeGoalLiters L',
                             style: AxoColors.pixel(
                               size: 22,
                               color: AxoColors.primary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            hasManualGoal
+                                ? '${_formatThousands(activeGoalMl)} ml · Sugerida: $recLiters L'
+                                : '${_formatThousands(activeGoalMl)} ml · 80% asegura tu racha',
+                            style: AxoColors.jakarta(
+                              size: 11,
+                              color: AxoColors.onSurfaceVariant,
                             ),
                           ),
                         ],
@@ -155,7 +175,7 @@ class _AxoWaterCalcScreenState extends State<AxoWaterCalcScreen> {
                         ),
                       ),
                       child: Text(
-                        '$goalLiters L',
+                        '$activeGoalLiters L',
                         style: AxoColors.pixel(
                           size: 11,
                           color: AxoColors.primary,
@@ -206,7 +226,57 @@ class _AxoWaterCalcScreenState extends State<AxoWaterCalcScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
+
+                    Text(
+                      'Sexo biológico',
+                      style: AxoColors.jakarta(
+                        size: 13,
+                        weight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: McButton(
+                            selected: store.userSex == 'female',
+                            onTap: () => store.updateProfile(sex: 'female'),
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Text(
+                              'Mujer',
+                              textAlign: TextAlign.center,
+                              style: AxoColors.pixel(
+                                size: 10,
+                                color: store.userSex == 'female'
+                                    ? AxoColors.onPrimaryContainer
+                                    : AxoColors.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: McButton(
+                            selected: store.userSex != 'female',
+                            onTap: () => store.updateProfile(sex: 'male'),
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Text(
+                              'Hombre',
+                              textAlign: TextAlign.center,
+                              style: AxoColors.pixel(
+                                size: 10,
+                                color: store.userSex != 'female'
+                                    ? AxoColors.onPrimaryContainer
+                                    : AxoColors.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+
                     Text(
                       'Nivel de actividad',
                       style: AxoColors.jakarta(
@@ -267,6 +337,165 @@ class _AxoWaterCalcScreenState extends State<AxoWaterCalcScreen> {
                                     ? AxoColors.onPrimaryContainer
                                     : AxoColors.onSurfaceVariant,
                               ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+
+                    Text(
+                      'Clima habitual',
+                      style: AxoColors.jakarta(
+                        size: 13,
+                        weight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: McButton(
+                            selected: store.climateMode != 'heat',
+                            onTap: () => store.updateProfile(climate: 'normal'),
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Text(
+                              'Normal',
+                              textAlign: TextAlign.center,
+                              style: AxoColors.pixel(
+                                size: 10,
+                                color: store.climateMode != 'heat'
+                                    ? AxoColors.onPrimaryContainer
+                                    : AxoColors.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: McButton(
+                            selected: store.climateMode == 'heat',
+                            onTap: () => store.updateProfile(climate: 'heat'),
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Text(
+                              'Verano / Calor',
+                              textAlign: TextAlign.center,
+                              style: AxoColors.pixel(
+                                size: 10,
+                                color: store.climateMode == 'heat'
+                                    ? AxoColors.onPrimaryContainer
+                                    : AxoColors.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 22),
+
+              // Ajuste manual opcional (múltiplos de 0.1 L / 100 ml)
+              McPanel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Meta manual (opcional)',
+                          style: AxoColors.pixel(size: 13),
+                        ),
+                        if (hasManualGoal)
+                          GestureDetector(
+                            onTap: () {
+                              _manualGoalCtrl.clear();
+                              store.updateProfile(clearManualGoal: true);
+                            },
+                            child: Text(
+                              'Usar sugerida ($recLiters L)',
+                              style: AxoColors.jakarta(
+                                size: 11,
+                                weight: FontWeight.w700,
+                                color: AxoColors.primary,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Ajusta en pasos de 0.1 L (100 ml) si prefieres tu propia meta.',
+                      style: AxoColors.jakarta(
+                        size: 12,
+                        color: AxoColors.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        McButton(
+                          onTap: () {
+                            final next = (activeGoalMl - 100).clamp(1000, 6000);
+                            _manualGoalCtrl.text =
+                                (next / 1000).toStringAsFixed(1);
+                            store.updateProfile(manualGoalMl: next);
+                          },
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          child: Text(
+                            '-0.1 L',
+                            style: AxoColors.pixel(
+                              size: 10,
+                              color: AxoColors.secondary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            decoration: BoxDecoration(
+                              color: AxoColors.surfaceContainerLowest,
+                              border: Border.all(
+                                color: hasManualGoal
+                                    ? AxoColors.primary
+                                    : AxoColors.outlineVariant,
+                                width: 2,
+                              ),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              '$activeGoalLiters L (${_formatThousands(activeGoalMl)} ml)',
+                              style: AxoColors.mono(
+                                size: 13,
+                                weight: FontWeight.w700,
+                                color: AxoColors.onSurface,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        McButton(
+                          onTap: () {
+                            final next = (activeGoalMl + 100).clamp(1000, 6000);
+                            _manualGoalCtrl.text =
+                                (next / 1000).toStringAsFixed(1);
+                            store.updateProfile(manualGoalMl: next);
+                          },
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          child: Text(
+                            '+0.1 L',
+                            style: AxoColors.pixel(
+                              size: 10,
+                              color: AxoColors.primary,
                             ),
                           ),
                         ),
@@ -411,4 +640,3 @@ class _NumericInputField extends StatelessWidget {
     );
   }
 }
-

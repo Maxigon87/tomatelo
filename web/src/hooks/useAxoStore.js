@@ -14,6 +14,29 @@ const SESSION_KEY = 'axo_web_session_email_v1';
 const ACCOUNTS_KEY = 'axo_web_accounts_v1';
 const STATE_PREFIX = 'axo_hydration_cloud_v3_';
 
+export function calculateWaterGoalMl({
+  weightKg = 68,
+  heightCm = 172,
+  sex = 'male',
+  activityBonus = 300,
+  isHeat = false,
+}) {
+  const w = Math.max(30, Math.min(250, Number(weightKg) || 68));
+  const h = Math.max(120, Math.min(240, Number(heightCm) || 172));
+  const isFemale = sex === 'female';
+
+  const baseMl = isFemale
+    ? w * 29.5 + (h - 160) * 2.5
+    : w * 28.8 + (h - 172) * 2.5;
+
+  const actNum = Number(activityBonus) || 0;
+  const actMult = actNum >= 600 ? 1.185 : actNum >= 300 ? 1.088 : 1.0;
+  const heatMult = isHeat ? 1.23 : 1.0;
+
+  const rounded100 = Math.round((baseMl * actMult * heatMult) / 100) * 100;
+  return Math.max(1200, rounded100);
+}
+
 export function formatDateKey(dt) {
   const y = dt.getFullYear();
   const m = String(dt.getMonth() + 1).padStart(2, '0');
@@ -35,7 +58,10 @@ function createSeededState(email = '') {
     userName: defaultName,
     weightKg: 68,
     heightCm: 172,
+    userSex: 'male',
     activityBonus: 300,
+    climateMode: 'normal', // 'normal' | 'heat'
+    customGoalMl: null,
     presetVaso: 250,
     presetBotella: 500,
     presetTermo: 750,
@@ -66,6 +92,7 @@ function createSeededState(email = '') {
     guideHistorialDone: false,
     guideAjustesDone: false,
     petType: 'droplet',
+    petName: '',
     petPrimaryColor: '#22D3EE',
     petSecondaryColor: '#CEBDFF',
     humanOutfit: 'hoodie',
@@ -286,24 +313,86 @@ export function useAxoStore() {
 
   const todayKey = formatDateKey(new Date());
 
-  const baseGoalMl = useMemo(() => {
-    const w = Math.max(30, Number(state.weightKg) || 68);
-    const h = Math.max(120, Number(state.heightCm) || 172);
-    const raw =
-      Math.round((w * 32 + (h - 150) * 2 + (Number(state.activityBonus) || 0)) / 50) * 50;
-    return Math.max(1500, raw);
-  }, [state.weightKg, state.heightCm, state.activityBonus]);
+  const recommendedBaseGoalMl = useMemo(() => {
+    return calculateWaterGoalMl({
+      weightKg: state.weightKg,
+      heightCm: state.heightCm,
+      sex: state.userSex || state.humanGender || 'male',
+      activityBonus: state.activityBonus,
+      isHeat: state.climateMode === 'heat',
+    });
+  }, [state.weightKg, state.heightCm, state.userSex, state.humanGender, state.activityBonus, state.climateMode]);
 
-  const effectiveGoalMl = baseGoalMl + (state.heatActiveToday ? 500 : 0);
+  const baseGoalMl = useMemo(() => {
+    const manual = Number(state.customGoalMl);
+    if (Number.isFinite(manual) && manual >= 1000) {
+      return Math.max(1000, Math.min(6000, Math.round(manual / 100) * 100));
+    }
+    return recommendedBaseGoalMl;
+  }, [state.customGoalMl, recommendedBaseGoalMl]);
+
+  const effectiveGoalMl = useMemo(() => {
+    const manual = Number(state.customGoalMl);
+    const effectiveHeat = state.climateMode === 'heat' || Boolean(state.heatActiveToday);
+    if (Number.isFinite(manual) && manual >= 1000) {
+      if (state.heatActiveToday && state.climateMode !== 'heat') {
+        return Math.round((baseGoalMl * 1.22) / 100) * 100;
+      }
+      return baseGoalMl;
+    }
+    return calculateWaterGoalMl({
+      weightKg: state.weightKg,
+      heightCm: state.heightCm,
+      sex: state.userSex || state.humanGender || 'male',
+      activityBonus: state.activityBonus,
+      isHeat: effectiveHeat,
+    });
+  }, [
+    state.customGoalMl,
+    state.climateMode,
+    state.heatActiveToday,
+    state.weightKg,
+    state.heightCm,
+    state.userSex,
+    state.humanGender,
+    state.activityBonus,
+    baseGoalMl,
+  ]);
+
+  const heatBoostMl = useMemo(() => {
+    const manual = Number(state.customGoalMl);
+    const hotGoal =
+      Number.isFinite(manual) && manual >= 1000
+        ? Math.round((baseGoalMl * 1.22) / 100) * 100
+        : calculateWaterGoalMl({
+            weightKg: state.weightKg,
+            heightCm: state.heightCm,
+            sex: state.userSex || state.humanGender || 'male',
+            activityBonus: state.activityBonus,
+            isHeat: true,
+          });
+    return Math.max(0, hotGoal - baseGoalMl);
+  }, [
+    state.customGoalMl,
+    state.weightKg,
+    state.heightCm,
+    state.userSex,
+    state.humanGender,
+    state.activityBonus,
+    baseGoalMl,
+  ]);
+
   const currentMl = state.dailyIntakeByDate[todayKey] || 0;
   const progressRatio = effectiveGoalMl > 0 ? Math.min(currentMl / effectiveGoalMl, 1) : 0;
   const progressPercent = effectiveGoalMl > 0 ? Math.round((currentMl / effectiveGoalMl) * 100) : 0;
 
   const petDisplayName = useMemo(() => {
+    const custom = (state.petName || '').trim();
+    if (custom) return custom;
     if (state.petType === 'human') return state.userName || 'Sofía';
     const found = PET_CATALOG.find((p) => p.id === state.petType);
     return found ? found.name : 'Axo';
-  }, [state.petType, state.userName]);
+  }, [state.petName, state.petType, state.userName]);
 
   const streakDays = useMemo(() => {
     const now = new Date();
@@ -580,8 +669,10 @@ export function useAxoStore() {
     effectiveIsDarkMode,
     todayKey,
     petDisplayName,
+    recommendedBaseGoalMl,
     baseGoalMl,
     effectiveGoalMl,
+    heatBoostMl,
     currentMl,
     progressRatio,
     progressPercent,

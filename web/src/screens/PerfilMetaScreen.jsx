@@ -29,8 +29,8 @@ export function PerfilMetaScreen({
   const categories = [
     {
       id: 'pets',
-      title: 'PETS',
-      subtitle: `Activo: ${petDisplayName} · Colores y ropa`,
+      title: 'MASCOTAS',
+      subtitle: `Mascota activa: ${petDisplayName} · Nombre, colores y ropa`,
       borderColor: 'border-primary',
       onClick: onOpenPets,
       leading: (

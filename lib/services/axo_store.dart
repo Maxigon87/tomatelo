@@ -19,7 +19,10 @@ class AxoStore extends ChangeNotifier {
   String userName = 'Sofía';
   int weightKg = 68;
   int heightCm = 172;
+  String userSex = 'male'; // 'male' | 'female'
   int activityBonus = 300; // 0 = Ligera, 300 = Moderada, 600 = Intensa
+  String climateMode = 'normal'; // 'normal' | 'heat'
+  int? customGoalMl; // Meta manual opcional en ml (múltiplo de 100)
 
   int presetVaso = 250;
   int presetBotella = 500;
@@ -48,6 +51,7 @@ class AxoStore extends ChangeNotifier {
   // Configuración de mascota única personalizable
   // Tipos: 'droplet' | 'cat' | 'dog' | 'human' | 'crocodile' | 'blackhole' | 'star' | 'moon'
   String petType = 'droplet';
+  String petName = '';
   String petPrimaryColor = '#22D3EE';
   String petSecondaryColor = '#CEBDFF'; // Para ropa secundaria / detalles
   String humanOutfit = 'hoodie'; // 'hoodie' | 'tee' | 'armor'
@@ -98,7 +102,7 @@ class AxoStore extends ChangeNotifier {
 
   String get todayKey => dateKey(DateTime.now());
 
-  String get petDisplayName => switch (petType) {
+  String defaultPetNameForType(String type) => switch (type) {
     'cat' => 'Michi',
     'dog' => 'Toby',
     'human' => userName,
@@ -109,14 +113,84 @@ class AxoStore extends ChangeNotifier {
     _ => 'Axo',
   };
 
-  int get baseGoalMl {
-    final w = math.max(30, weightKg);
-    final h = math.max(120, heightCm);
-    final raw = ((w * 32 + (h - 150) * 2 + activityBonus) / 50).round() * 50;
-    return math.max(1500, raw);
+  String get petDisplayName {
+    final custom = petName.trim();
+    if (custom.isNotEmpty) return custom;
+    return defaultPetNameForType(petType);
   }
 
-  int get effectiveGoalMl => baseGoalMl + (heatActiveToday ? 500 : 0);
+  /// Cálculo progresivo realista ("solo agua para tomar") redondeado a 100 ml (0.1 L)
+  static int calculateWaterGoalMl({
+    required num weightKg,
+    required num heightCm,
+    required String sex,
+    required int activityBonus,
+    required bool isHeat,
+  }) {
+    final double w = weightKg.toDouble().clamp(30.0, 250.0);
+    final double h = heightCm.toDouble().clamp(120.0, 240.0);
+    final bool isFemale = sex == 'female';
+
+    final double baseMl = isFemale
+        ? w * 29.5 + (h - 160.0) * 2.5
+        : w * 28.8 + (h - 172.0) * 2.5;
+
+    final double actMult = activityBonus >= 600
+        ? 1.185
+        : (activityBonus >= 300 ? 1.088 : 1.0);
+
+    final double heatMult = isHeat ? 1.23 : 1.0;
+
+    final int rounded100 = ((baseMl * actMult * heatMult) / 100.0).round() * 100;
+    return math.max(1200, rounded100);
+  }
+
+  int get recommendedBaseGoalMl => calculateWaterGoalMl(
+    weightKg: weightKg,
+    heightCm: heightCm,
+    sex: userSex,
+    activityBonus: activityBonus,
+    isHeat: climateMode == 'heat',
+  );
+
+  int get baseGoalMl {
+    if (customGoalMl != null && customGoalMl! >= 1000) {
+      return ((customGoalMl! / 100.0).round() * 100).clamp(1000, 6000);
+    }
+    return recommendedBaseGoalMl;
+  }
+
+  int get effectiveGoalMl {
+    final bool effectiveHeat = climateMode == 'heat' || heatActiveToday;
+    if (customGoalMl != null && customGoalMl! >= 1000) {
+      final base = baseGoalMl;
+      if (heatActiveToday && climateMode != 'heat') {
+        return ((base * 1.22) / 100.0).round() * 100;
+      }
+      return base;
+    }
+    return calculateWaterGoalMl(
+      weightKg: weightKg,
+      heightCm: heightCm,
+      sex: userSex,
+      activityBonus: activityBonus,
+      isHeat: effectiveHeat,
+    );
+  }
+
+  int get heatBoostMl {
+    final normalGoal = baseGoalMl;
+    final hotGoal = (customGoalMl != null && customGoalMl! >= 1000)
+        ? ((normalGoal * 1.22) / 100.0).round() * 100
+        : calculateWaterGoalMl(
+            weightKg: weightKg,
+            heightCm: heightCm,
+            sex: userSex,
+            activityBonus: activityBonus,
+            isHeat: true,
+          );
+    return math.max(0, hotGoal - normalGoal);
+  }
 
   int get currentMl => dailyIntakeByDate[todayKey] ?? 0;
 
@@ -189,7 +263,10 @@ class AxoStore extends ChangeNotifier {
       'userName': userName,
       'weightKg': weightKg,
       'heightCm': heightCm,
+      'userSex': userSex,
       'activityBonus': activityBonus,
+      'climateMode': climateMode,
+      'customGoalMl': customGoalMl,
       'presetVaso': presetVaso,
       'presetBotella': presetBotella,
       'presetTermo': presetTermo,
@@ -213,6 +290,7 @@ class AxoStore extends ChangeNotifier {
       'themeOverrideDark': themeOverrideDark,
       'hasCompletedOnboarding': hasCompletedOnboarding,
       'petType': petType,
+      'petName': petName,
       'petPrimaryColor': petPrimaryColor,
       'petSecondaryColor': petSecondaryColor,
       'humanOutfit': humanOutfit,
@@ -235,7 +313,13 @@ class AxoStore extends ChangeNotifier {
     userName = (map['userName'] as String?) ?? 'Sofía';
     weightKg = (map['weightKg'] as num?)?.toInt() ?? 68;
     heightCm = (map['heightCm'] as num?)?.toInt() ?? 172;
+    userSex = (map['userSex'] as String?) ?? ((map['humanGender'] as String?) ?? 'male');
     activityBonus = (map['activityBonus'] as num?)?.toInt() ?? 300;
+    climateMode = (map['climateMode'] as String?) ?? 'normal';
+    final rawCustomGoal = (map['customGoalMl'] as num?)?.toInt();
+    customGoalMl = (rawCustomGoal != null && rawCustomGoal >= 1000)
+        ? rawCustomGoal
+        : null;
     presetVaso = (map['presetVaso'] as num?)?.toInt() ?? 250;
     presetBotella = (map['presetBotella'] as num?)?.toInt() ?? 500;
     presetTermo = (map['presetTermo'] as num?)?.toInt() ?? 750;
@@ -279,6 +363,7 @@ class AxoStore extends ChangeNotifier {
     hasCompletedOnboarding = (map['hasCompletedOnboarding'] as bool?) ?? false;
 
     petType = (map['petType'] as String?) ?? 'droplet';
+    petName = (map['petName'] as String?) ?? '';
     petPrimaryColor = (map['petPrimaryColor'] as String?) ?? '#22D3EE';
     petSecondaryColor = (map['petSecondaryColor'] as String?) ?? '#CEBDFF';
     humanOutfit = (map['humanOutfit'] as String?) ?? 'hoodie';
@@ -353,6 +438,25 @@ class AxoStore extends ChangeNotifier {
           .doc(uid)
           .set(dataMap, SetOptions(merge: true))
           .timeout(const Duration(seconds: 4));
+
+      final email = accountEmail?.trim().toLowerCase();
+      if (email != null && email.isNotEmpty) {
+        final subId = email.replaceAll(RegExp(r'[^a-z0-9._-]'), '_');
+        final subRef = FirebaseFirestore.instance
+            .collection('web_push_subscriptions')
+            .doc(subId);
+        final subSnap = await subRef.get().timeout(const Duration(seconds: 3));
+        if (subSnap.exists) {
+          await subRef.set({
+            'petName': petDisplayName,
+            'petType': petType,
+            'wakeTime': wakeTime,
+            'sleepTime': sleepTime,
+            'reminderFrequency': reminderFrequency,
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+        }
+      }
     } catch (e) {
       debugPrint('Firestore sync skipped: $e');
     }
@@ -652,18 +756,32 @@ class AxoStore extends ChangeNotifier {
     String? name,
     int? weight,
     int? height,
+    String? sex,
     int? activity,
+    String? climate,
+    int? manualGoalMl,
+    bool clearManualGoal = false,
   }) async {
     if (name != null && name.trim().isNotEmpty) userName = name.trim();
     if (weight != null) weightKg = weight.clamp(30, 250);
     if (height != null) heightCm = height.clamp(120, 240);
+    if (sex != null && (sex == 'male' || sex == 'female')) userSex = sex;
     if (activity != null) activityBonus = activity;
+    if (climate != null && (climate == 'normal' || climate == 'heat')) {
+      climateMode = climate;
+    }
+    if (clearManualGoal) {
+      customGoalMl = null;
+    } else if (manualGoalMl != null) {
+      customGoalMl = ((manualGoalMl / 100.0).round() * 100).clamp(1000, 6000);
+    }
     notifyListeners();
     await _persist();
   }
 
   Future<void> updatePet({
     String? type,
+    String? name,
     String? primaryColor,
     String? secondaryColor,
     String? outfit,
@@ -672,6 +790,7 @@ class AxoStore extends ChangeNotifier {
     String? hairColor,
   }) async {
     if (type != null) petType = type;
+    if (name != null) petName = name.trim();
     if (primaryColor != null) petPrimaryColor = primaryColor;
     if (secondaryColor != null) petSecondaryColor = secondaryColor;
     if (outfit != null) humanOutfit = outfit;
@@ -680,6 +799,9 @@ class AxoStore extends ChangeNotifier {
     if (hairColor != null) humanHairColor = hairColor;
     notifyListeners();
     await _persist();
+    if (remindersEnabled) {
+      await _rescheduleSystemNotification();
+    }
   }
 
   Future<void> updatePresets({
@@ -725,6 +847,7 @@ class AxoStore extends ChangeNotifier {
       };
       await NotificationService.instance.scheduleHydrationReminder(
         minutes: minutes,
+        petName: petDisplayName,
       );
     } catch (e) {
       debugPrint('Notification reschedule skipped: $e');

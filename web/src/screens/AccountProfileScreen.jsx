@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { hasLocalPushSubscription, syncReminderSettingsToFirestore } from '../utils/webPush';
 
 export function AccountProfileScreen({ store, onBack }) {
   const { state, accountEmail, updateField, recoverPassword, signOut } = store;
@@ -21,6 +22,23 @@ export function AccountProfileScreen({ store, onBack }) {
       return;
     }
     updateField({ userName: trimmed });
+    const hasCustomPetName = Boolean((state.petName || '').trim());
+    if (
+      state.petType === 'human' &&
+      !hasCustomPetName &&
+      accountEmail &&
+      (state.remindersEnabled || hasLocalPushSubscription())
+    ) {
+      syncReminderSettingsToFirestore({
+        email: accountEmail,
+        remindersEnabled: Boolean(state.remindersEnabled),
+        wakeTime: state.wakeTime,
+        sleepTime: state.sleepTime,
+        reminderFrequency: state.reminderFrequency,
+        petName: trimmed,
+        petType: state.petType,
+      }).catch(() => {});
+    }
     setNameFeedback({ ok: true, text: 'Nombre actualizado.' });
   };
 

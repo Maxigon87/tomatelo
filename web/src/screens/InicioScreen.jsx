@@ -38,6 +38,7 @@ export function InicioScreen({ store }) {
     state,
     petDisplayName,
     effectiveGoalMl,
+    heatBoostMl,
     currentMl,
     progressRatio,
     progressPercent,
@@ -56,6 +57,7 @@ export function InicioScreen({ store }) {
   const [customPhraseIdx, setCustomPhraseIdx] = useState(null);
   const [fishCaught, setFishCaught] = useState(false);
   const [undoFlash, setUndoFlash] = useState(false);
+  const [drinkEvent, setDrinkEvent] = useState(null); // { key, vessel }
   const [historyOpen, setHistoryOpen] = useState(false);
   const [guideStep, setGuideStep] = useState(0); // 0=pet, 1=envases, 2=rachas
   const [introVis, setIntroVis] = useState(() => ({
@@ -181,9 +183,14 @@ export function InicioScreen({ store }) {
     { label: 'Termo', ml: state.presetTermo, icon: 'water_full' },
   ];
 
+  const triggerDrinkAnim = (vesselLabel) => {
+    setDrinkEvent({ key: Date.now() + Math.random(), vessel: vesselLabel || 'Vaso' });
+  };
+
   const handleQuickAdd = (e, ml, label) => {
     if (navigator.vibrate) navigator.vibrate(15);
     triggerPixelWaterSplash(e);
+    triggerDrinkAnim(label);
     addWater(ml, label);
   };
 
@@ -199,6 +206,7 @@ export function InicioScreen({ store }) {
     const val = parseInt(customMl, 10);
     if (Number.isFinite(val) && val > 0) {
       addWater(val, 'Otro');
+      triggerDrinkAnim('Otro');
       setShowCustomModal(false);
     }
   };
@@ -337,6 +345,7 @@ export function InicioScreen({ store }) {
                   underwater={isInWater}
                   animate={!introVis.hideRealPet}
                   floating={shouldFloat}
+                  drinkEvent={drinkEvent}
                 />
               </div>
             </div>
@@ -454,7 +463,9 @@ export function InicioScreen({ store }) {
                   Día caluroso / Entrené
                 </span>
                 <span className="font-body text-body-sm text-on-surface-variant">
-                  Suma +500 ml extra a tu meta
+                  {state.climateMode === 'heat'
+                    ? 'Modo verano/calor activo en tu meta'
+                    : `Suma +${heatBoostMl || 400} ml extra (~25 °C+)`}
                 </span>
               </div>
             </div>
@@ -610,7 +621,7 @@ export function InicioScreen({ store }) {
           targetRef={petSectionRef}
           step={1}
           totalSteps={3}
-          title="Tu pet"
+          title="Tu mascota"
           text="Para que tu mascota esté feliz y radiante, tomá agua durante el día. ¡También podés tocarla!"
           position="bottom"
           onNext={() => setGuideStep(1)}

@@ -6,6 +6,7 @@ export function AuthScreen({ store }) {
   const [isRegister, setIsRegister] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [feedback, setFeedback] = useState(null); // { ok: boolean, text: string }
 
   const [loading, setLoading] = useState(false);
@@ -95,14 +96,27 @@ export function AuthScreen({ store }) {
           <span className="font-label text-body-sm text-on-surface-variant">
             Contraseña
           </span>
-          <input
-            type="password"
-            required
-            placeholder="••••••"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="mc-input w-full px-3 py-2.5 font-mono text-body-md text-on-surface"
-          />
+          <div className="relative flex items-center">
+            <input
+              type={showPassword ? 'text' : 'password'}
+              required
+              placeholder="••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="mc-input w-full pl-3 pr-11 py-2.5 font-mono text-body-md text-on-surface"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              title={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              className="absolute right-2 inline-flex items-center justify-center w-8 h-8 text-on-surface-variant hover:text-primary focus:outline-none cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
+                {showPassword ? 'visibility_off' : 'visibility'}
+              </span>
+            </button>
+          </div>
         </label>
 
         {feedback && (

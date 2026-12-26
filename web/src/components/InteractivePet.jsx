@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AxoSprite } from './AxoSprite';
+import { PixelVesselSprite } from './PixelVesselSprite';
 
 export function InteractivePet({
   mood,
@@ -14,12 +15,15 @@ export function InteractivePet({
   animate = true,
   floating = false,
   roamRangeX = 68,
+  drinkEvent = null, // { key: number, vessel: 'Vaso' | 'Botella' | 'Termo' | 'Otro' }
 }) {
   const [animClass, setAnimClass] = useState('');
   const [particleKey, setParticleKey] = useState(0);
   const [isHit, setIsHit] = useState(false);
   const [isDizzy, setIsDizzy] = useState(false);
   const [showDust, setShowDust] = useState(false);
+  const [activeDrink, setActiveDrink] = useState(null); // { key, vessel }
+  const drinkTimerRef = useRef(null);
 
   // Estados discretos para huesos SVG (solo cambian al iniciar/pausar caminata o mirar)
   const [isMoving, setIsMoving] = useState(false);
@@ -167,6 +171,27 @@ export function InteractivePet({
       clearTimeout(waveTimeout);
     };
   }, [animate, mood, isDizzy, floating, underwater, roamRangeX]);
+
+  useEffect(() => {
+    if (!drinkEvent || !drinkEvent.key) return undefined;
+    if (drinkTimerRef.current) clearTimeout(drinkTimerRef.current);
+    setActiveDrink(drinkEvent);
+    aiRef.current.waitUntil = Math.max(aiRef.current.waitUntil, performance.now() + 950);
+    updateLookDir(1);
+    setAnimClass('');
+    const raf = requestAnimationFrame(() => {
+      setAnimClass('pet-anim-drink');
+    });
+    drinkTimerRef.current = setTimeout(() => {
+      setActiveDrink(null);
+      setAnimClass('');
+      updateLookDir(0);
+    }, 930);
+    return () => {
+      cancelAnimationFrame(raf);
+      if (drinkTimerRef.current) clearTimeout(drinkTimerRef.current);
+    };
+  }, [drinkEvent?.key]);
 
   const handleTap = () => {
     if (isDizzy) return;
@@ -322,6 +347,9 @@ export function InteractivePet({
         className="relative w-full h-full flex items-center justify-center cursor-pointer focus:outline-none select-none"
       >
         {renderParticle()}
+        {activeDrink && (
+          <PixelVesselSprite key={activeDrink.key} vessel={activeDrink.vessel} />
+        )}
 
         {showDust && (
           <div aria-hidden="true" className="absolute bottom-1 left-1/2 pointer-events-none z-30">

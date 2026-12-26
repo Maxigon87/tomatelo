@@ -52,14 +52,14 @@ void main() {
     await tester.tap(find.text('Ajustes'));
     await tester.pump(const Duration(milliseconds: 450));
     expect(find.text('Configuración'), findsOneWidget);
-    expect(find.text('PETS'), findsOneWidget);
+    expect(find.text('MASCOTAS'), findsOneWidget);
     expect(find.text('CALCULAR AGUA'), findsOneWidget);
     expect(find.text('RECORDATORIOS'), findsOneWidget);
     expect(find.text('PERFIL'), findsOneWidget);
 
-    await tester.tap(find.text('PETS'));
+    await tester.tap(find.text('MASCOTAS'));
     await tester.pump(const Duration(milliseconds: 450));
-    expect(find.text('Elige y personaliza tu único pet activo'), findsOneWidget);
+    expect(find.text('Elige y personaliza tu única mascota activa'), findsOneWidget);
 
     await tester.tap(find.text('Gato'));
     await tester.pump(const Duration(milliseconds: 200));
@@ -68,5 +68,135 @@ void main() {
     await tester.tap(find.text('GUARDAR CAMBIOS'));
     await tester.pump(const Duration(milliseconds: 200));
     expect(store.petType, 'cat');
+  });
+
+  test('Calibrated water calculation matches reference table and 100ml rounding', () {
+    // Mujer (57.5 kg, 1.60 m) — Normal: 1.7 L | 1.8 L | 2.0 L
+    expect(
+      AxoStore.calculateWaterGoalMl(
+        weightKg: 57.5,
+        heightCm: 160,
+        sex: 'female',
+        activityBonus: 0,
+        isHeat: false,
+      ),
+      1700,
+    );
+    expect(
+      AxoStore.calculateWaterGoalMl(
+        weightKg: 57.5,
+        heightCm: 160,
+        sex: 'female',
+        activityBonus: 300,
+        isHeat: false,
+      ),
+      1800,
+    );
+    expect(
+      AxoStore.calculateWaterGoalMl(
+        weightKg: 57.5,
+        heightCm: 160,
+        sex: 'female',
+        activityBonus: 600,
+        isHeat: false,
+      ),
+      2000,
+    );
+
+    // Mujer (57.5 kg, 1.60 m) — Verano/calor: 2.1 L | 2.3 L | 2.5 L
+    expect(
+      AxoStore.calculateWaterGoalMl(
+        weightKg: 57.5,
+        heightCm: 160,
+        sex: 'female',
+        activityBonus: 0,
+        isHeat: true,
+      ),
+      2100,
+    );
+    expect(
+      AxoStore.calculateWaterGoalMl(
+        weightKg: 57.5,
+        heightCm: 160,
+        sex: 'female',
+        activityBonus: 300,
+        isHeat: true,
+      ),
+      2300,
+    );
+    expect(
+      AxoStore.calculateWaterGoalMl(
+        weightKg: 57.5,
+        heightCm: 160,
+        sex: 'female',
+        activityBonus: 600,
+        isHeat: true,
+      ),
+      2500,
+    );
+
+    // Hombre (70 kg, 1.72 m) — Normal: 2.0 L | 2.2 L | 2.4 L
+    expect(
+      AxoStore.calculateWaterGoalMl(
+        weightKg: 70,
+        heightCm: 172,
+        sex: 'male',
+        activityBonus: 0,
+        isHeat: false,
+      ),
+      2000,
+    );
+    expect(
+      AxoStore.calculateWaterGoalMl(
+        weightKg: 70,
+        heightCm: 172,
+        sex: 'male',
+        activityBonus: 300,
+        isHeat: false,
+      ),
+      2200,
+    );
+    expect(
+      AxoStore.calculateWaterGoalMl(
+        weightKg: 70,
+        heightCm: 172,
+        sex: 'male',
+        activityBonus: 600,
+        isHeat: false,
+      ),
+      2400,
+    );
+
+    // Hombre (70 kg, 1.72 m) — Verano/calor: 2.5 L | 2.7 L | 2.9 L
+    expect(
+      AxoStore.calculateWaterGoalMl(
+        weightKg: 70,
+        heightCm: 172,
+        sex: 'male',
+        activityBonus: 0,
+        isHeat: true,
+      ),
+      2500,
+    );
+    expect(
+      AxoStore.calculateWaterGoalMl(
+        weightKg: 70,
+        heightCm: 172,
+        sex: 'male',
+        activityBonus: 300,
+        isHeat: true,
+      ),
+      2700,
+    );
+    expect(
+      AxoStore.calculateWaterGoalMl(
+        weightKg: 70,
+        heightCm: 172,
+        sex: 'male',
+        activityBonus: 600,
+        isHeat: true,
+      ),
+      2900,
+    );
   });
 }

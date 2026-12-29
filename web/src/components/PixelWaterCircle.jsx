@@ -168,6 +168,12 @@ export function PixelWaterCircle({
         return;
       }
 
+      // Limitar a ~30 FPS para estética pixel art fluida con mitad de carga CPU/GPU
+      if (now - last < 33) {
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
 

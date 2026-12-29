@@ -216,7 +216,7 @@
   bottom: 0;
   background-color: rgba(34, 211, 238, 0.35);
   border: 2px solid rgba(138, 235, 255, 0.65);
-  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.45);
+  will-change: transform, opacity;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
 }
@@ -1020,6 +1020,57 @@
   animation: petStarSpin 620ms ease-in-out;
 }
 
+@keyframes petJakeStretch {
+  0%,
+  100% {
+    transform: scale(1, 1) translateY(0);
+  }
+
+  30% {
+    transform: scale(0.84, 1.32) translateY(-16px);
+  }
+
+  60% {
+    transform: scale(1.16, 0.86) translateY(2px);
+  }
+
+  82% {
+    transform: scale(0.96, 1.06) translateY(-4px);
+  }
+}
+
+@keyframes petFinnAdventure {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+
+  35% {
+    transform: translateY(-16px) rotate(-6deg);
+  }
+
+  70% {
+    transform: translateY(-4px) rotate(4deg);
+  }
+}
+
+.pet-anim-spiderman {
+  animation: petHop 520ms ease-out;
+}
+
+.pet-anim-jake {
+  transform-origin: 50% 90%;
+  animation: petJakeStretch 620ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pet-anim-finn {
+  animation: petFinnAdventure 560ms ease-out;
+}
+
+.pet-anim-astrocat {
+  animation: petStarSpin 620ms ease-in-out;
+}
+
 .pet-anim-moon {
   animation: petMoonSway 720ms ease-in-out;
 }
@@ -1197,6 +1248,235 @@
 
 .drink-drop-2 {
   animation: pixelDrinkDrop2 920ms ease-out forwards;
+}
+
+@keyframes vesselShowerPour {
+  0% {
+    opacity: 0;
+    transform: translate(0, -14px) rotate(0deg) scale(0.8);
+  }
+
+  20% {
+    opacity: 1;
+    transform: translate(0, 0px) rotate(-135deg) scale(1);
+  }
+
+  75% {
+    opacity: 1;
+    transform: translate(0, 2px) rotate(-145deg) scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(0, -10px) rotate(-90deg) scale(0.8);
+  }
+}
+
+@keyframes vesselBonkStrike {
+  0% {
+    opacity: 0;
+    transform: translate(48px, -10px) rotate(15deg) scale(0.95);
+  }
+
+  24% {
+    opacity: 1;
+    transform: translate(-10px, 4px) rotate(-32deg) scale(1.12);
+  }
+
+  42% {
+    opacity: 1;
+    transform: translate(8px, -4px) rotate(-12deg) scale(1);
+  }
+
+  75% {
+    opacity: 0;
+    transform: translate(26px, -12px) rotate(10deg) scale(0.85);
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes showerSplashDrop {
+  0% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  30% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+}
+
+@keyframes petShowerShake {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0deg);
+  }
+
+  20% {
+    transform: translateX(-5px) rotate(-6deg) scale(0.95, 1.06);
+  }
+
+  40% {
+    transform: translateX(6px) rotate(7deg);
+  }
+
+  60% {
+    transform: translateX(-5px) rotate(-6deg);
+  }
+
+  80% {
+    transform: translateX(4px) rotate(4deg);
+  }
+}
+
+@keyframes petBonkFall {
+  0% {
+    transform: translate(0, 0) rotate(0deg) scale(1, 1);
+  }
+
+  14% {
+    transform: translate(-8px, -8px) rotate(-25deg) scale(1.12, 0.88);
+  }
+
+  28% {
+    transform: translate(-10px, 12px) rotate(-88deg) scale(1.06, 0.92);
+  }
+
+  78% {
+    transform: translate(-10px, 12px) rotate(-90deg) scale(1, 1);
+  }
+
+  92% {
+    transform: translate(-2px, -4px) rotate(-12deg) scale(0.96, 1.05);
+  }
+
+  100% {
+    transform: translate(0, 0) rotate(0deg) scale(1, 1);
+  }
+}
+
+.vessel-shower-anim {
+  animation: vesselShowerPour 1050ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.vessel-bonk-anim {
+  animation: vesselBonkStrike 850ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.shower-drop-anim {
+  animation: showerSplashDrop 550ms linear infinite;
+}
+
+.pet-anim-shower {
+  animation: petShowerShake 950ms ease-in-out;
+}
+
+.pet-anim-bonk {
+  transform-origin: 50% 80%;
+  animation: petBonkFall 1550ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes petJakeWildStretch {
+  0%,
+  100% {
+    transform: scale(1, 1) translateY(0) rotate(0deg);
+  }
+  18% {
+    transform: scale(1.38, 1.24) translateY(-12px) rotate(-8deg);
+  }
+  38% {
+    transform: scale(0.84, 1.42) translateY(-18px) rotate(8deg);
+  }
+  58% {
+    transform: scale(1.42, 0.92) translateY(-6px) rotate(-10deg);
+  }
+  78% {
+    transform: scale(0.92, 1.28) translateY(-14px) rotate(6deg);
+  }
+}
+
+@keyframes petFinnSwordPose {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0deg);
+  }
+  20% {
+    transform: translateX(-6px) rotate(-8deg) scale(1.06);
+  }
+  45% {
+    transform: translateX(8px) rotate(10deg) scale(1.08);
+  }
+  70% {
+    transform: translateX(-4px) rotate(-6deg) scale(1.06);
+  }
+}
+
+@keyframes finnSwordSlash {
+  0% {
+    opacity: 0;
+    transform: translate(-4px, 6px) rotate(-45deg) scale(0.8);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(6px, -6px) rotate(35deg) scale(1.1);
+  }
+  45% {
+    opacity: 1;
+    transform: translate(-4px, 4px) rotate(-30deg) scale(1.05);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(8px, -8px) rotate(42deg) scale(1.12);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0deg) scale(0.8);
+  }
+}
+
+@keyframes spiderWebSplat {
+  0% {
+    opacity: 0;
+    transform: scale(0.25);
+  }
+  12% {
+    opacity: 0.95;
+    transform: scale(1.05);
+  }
+  20%,
+  75% {
+    opacity: 0.92;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+
+.pet-anim-jake-wild {
+  transform-origin: 50% 85%;
+  animation: petJakeWildStretch 1200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.pet-anim-finn-sword {
+  animation: petFinnSwordPose 1200ms ease-in-out forwards;
+}
+
+.finn-sword-slash-anim {
+  animation: finnSwordSlash 1200ms ease-in-out forwards;
+}
+
+.spider-web-splat {
+  animation: spiderWebSplat 2050ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .confetti-fall {

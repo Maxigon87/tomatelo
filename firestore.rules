@@ -1,0 +1,59 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Estado privado de hidratación por usuario (Axo Web & Flutter)
+    match /axo_users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Perfil legacy (Tomátelo)
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Suscripciones Web Push (basadas en email sanitizado)
+    match /web_push_subscriptions/{subId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Tabla de Clasificación pública de rachas (leaderboard/{uid})
+    match /leaderboard/{userId} {
+      // Cualquier usuario autenticado puede leer el ranking
+      allow read: if request.auth != null;
+
+      // Solo el dueño puede crear su entrada en el ranking (iniciando cheersCount en >= 0)
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && (!('cheersCount' in request.resource.data)
+            || (request.resource.data.cheersCount is int && request.resource.data.cheersCount >= 0));
+
+      // Actualización:
+      // 1) El dueño puede actualizar sus propios datos de racha/mascota/progreso
+      //    sin alterar arbitrariamente cheersCount (lo conserva igual si ya existe).
+      // 2) Otros usuarios autenticados solo pueden incrementar únicamente cheersCount en +1.
+      allow update: if request.auth != null && (
+        (
+          request.auth.uid == userId
+          && (
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['cheersCount'])
+            || (!('cheersCount' in resource.data) && request.resource.data.cheersCount == 0)
+            || request.resource.data.cheersCount == resource.data.cheersCount
+          )
+        )
+        || (
+          request.auth.uid != userId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cheersCount'])
+          && request.resource.data.cheersCount is int
+          && request.resource.data.cheersCount == (
+            ('cheersCount' in resource.data && resource.data.cheersCount is int)
+              ? resource.data.cheersCount + 1
+              : 1
+          )
+        )
+      );
+
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}

@@ -1,23 +1,60 @@
-export function PixelVesselSprite({ vessel = 'Vaso' }) {
-  // Mini sprite pixel art 16x16 según el recipiente: Vaso, Botella, Termo u Otro
+export function PixelVesselSprite({ vessel = 'Vaso', variant = 'drink' }) {
+  // Mini sprite pixel art 16x16 según el recipiente y variante ('drink' | 'shower' | 'bonk')
+  const isShower = variant === 'shower';
+  const isBonk = variant === 'bonk';
+
+  const containerPosClass = isShower
+    ? 'left-1/2 -translate-x-1/2 -top-9'
+    : '-right-5 top-3';
+
+  const svgAnimClass = isShower
+    ? 'vessel-shower-anim'
+    : isBonk
+    ? 'vessel-bonk-anim'
+    : 'vessel-tilt-anim';
+
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute -right-5 top-3 z-30 w-10 h-10 flex items-center justify-center"
+      className={`pointer-events-none absolute z-30 w-10 h-10 flex items-center justify-center ${containerPosClass}`}
     >
-      {/* Par de gotitas cayendo hacia la boca de la mascota */}
-      <span className="drink-drop-1 absolute left-0 top-4 w-2 h-2 bg-[#8AEBFF] border border-[#083344] inline-block" />
-      <span className="drink-drop-2 absolute left-1 top-5 w-1.5 h-1.5 bg-[#22D3EE] border border-[#083344] inline-block" />
+      {variant === 'drink' && (
+        <>
+          <span className="drink-drop-1 absolute left-0 top-4 w-2 h-2 bg-[#8AEBFF] border border-[#083344] inline-block" />
+          <span className="drink-drop-2 absolute left-1 top-5 w-1.5 h-1.5 bg-[#22D3EE] border border-[#083344] inline-block" />
+          <span className="pet-particle-float absolute -top-3 -left-2 font-pixel text-[8px] text-[#8AEBFF] drop-shadow-[0_1px_0_#0A0E13] whitespace-nowrap">
+            ¡GLUP!
+          </span>
+        </>
+      )}
 
-      {/* Texto mini GLUP! pixelado */}
-      <span className="pet-particle-float absolute -top-3 -left-2 font-pixel text-[8px] text-[#8AEBFF] drop-shadow-[0_1px_0_#0A0E13] whitespace-nowrap">
-        ¡GLUP!
-      </span>
+      {isShower && (
+        <>
+          <span className="shower-drop-anim absolute top-7 left-2 w-1.5 h-2.5 bg-[#8AEBFF] border border-[#083344] inline-block" />
+          <span
+            className="shower-drop-anim absolute top-7 left-5 w-1.5 h-2.5 bg-[#22D3EE] border border-[#083344] inline-block"
+            style={{ animationDelay: '160ms' }}
+          />
+          <span
+            className="shower-drop-anim absolute top-7 left-7 w-1.5 h-2 bg-[#E0F7FA] border border-[#083344] inline-block"
+            style={{ animationDelay: '280ms' }}
+          />
+          <span className="pet-particle-float absolute -top-4 left-1/2 -translate-x-1/2 font-pixel text-[10px] text-[#FACC15] drop-shadow-[0_1px_0_#0A0E13] whitespace-nowrap">
+            ¡SPLASH!
+          </span>
+        </>
+      )}
+
+      {isBonk && (
+        <span className="pet-particle-float absolute -top-4 -left-3 font-pixel text-[10px] text-[#FB7185] drop-shadow-[0_1px_0_#0A0E13] whitespace-nowrap">
+          BONK!
+        </span>
+      )}
 
       <svg
         viewBox="0 0 16 16"
         shapeRendering="crispEdges"
-        className="w-8 h-8 pixel-art vessel-tilt-anim"
+        className={`w-8 h-8 pixel-art ${svgAnimClass}`}
       >
         {vessel === 'Botella' ? (
           <>

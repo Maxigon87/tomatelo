@@ -6,7 +6,18 @@ import {
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
 } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import {
+  collection,
+  doc,
+  getDoc,
+  increment,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  setDoc,
+  updateDoc,
+} from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { PET_CATALOG } from '../components/AxoSprite';
 
@@ -93,12 +104,19 @@ function createSeededState(email = '') {
     guideAjustesDone: false,
     petType: 'droplet',
     petName: '',
+    petVariant: 'classic',
     petPrimaryColor: '#22D3EE',
     petSecondaryColor: '#CEBDFF',
     humanOutfit: 'hoodie',
     humanSkinColor: '#FFDDB5',
     humanGender: 'male',
     humanHairColor: '#3B2F2F',
+    cheersSentDate: '',
+    cheersSentUids: [],
+    totalCheersSent: 0,
+    unlockedPets: [],
+    unlockedSkins: [],
+    unlockRulesVersion: 3,
   };
 }
 
@@ -141,6 +159,9 @@ export function useAxoStore() {
   const [cloudSyncedUid, setCloudSyncedUid] = useState('');
   const [cloudLoading, setCloudLoading] = useState(() => Boolean(localStorage.getItem(SESSION_KEY)));
   const [state, setState] = useState(() => createSeededState(accountEmail));
+  const [leaderboard, setLeaderboard] = useState([]);
+  const [leaderboardLoading, setLeaderboardLoading] = useState(false);
+  const [leaderboardActive, setLeaderboardActive] = useState(false);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
@@ -390,6 +411,11 @@ export function useAxoStore() {
     const custom = (state.petName || '').trim();
     if (custom) return custom;
     if (state.petType === 'human') return state.userName || 'Sofía';
+    if (state.petType === 'spiderman') return 'Spider-Man';
+    if (state.petType === 'jake') return 'Jake';
+    if (state.petType === 'finn') return 'Finn';
+    if (state.petType === 'astrocat') return 'Gato Cósmico';
+    if (state.petType === 'bmo') return 'BMO';
     const found = PET_CATALOG.find((p) => p.id === state.petType);
     return found ? found.name : 'Axo';
   }, [state.petName, state.petType, state.userName]);
@@ -657,10 +683,264 @@ export function useAxoStore() {
     setState((prev) => ({ ...prev, ...patch }));
   }, []);
 
+  // Sincronizar automáticamente el documento público leaderboard/{uid}
+  useEffect(() => {
+    if (!accountEmail || !accountUid || cloudSyncedUid !== accountUid) return;
+    if (!state.hasCompletedOnboarding) return;
+
+    const lbRef = doc(db, 'leaderboard', accountUid);
+    const publicData = {
+      displayName: (state.userName || 'Jugador').trim() || 'Jugador',
+      petType: state.petType || 'droplet',
+      petName: petDisplayName,
+      petPrimaryColor: state.petPrimaryColor || '#22D3EE',
+      petSecondaryColor: state.petSecondaryColor || '#CEBDFF',
+      humanOutfit: state.humanOutfit || 'hoodie',
+      humanSkinColor: state.humanSkinColor || '#FFDDB5',
+      humanGender: state.humanGender || 'male',
+      humanHairColor: state.humanHairColor || '#3B2F2F',
+      currentStreak: Number(streakDays) || 0,
+      bestStreak: Number(bestStreakDays) || 0,
+      todayPercent: Number(progressPercent) || 0,
+      todayDate: todayKey,
+    };
+
+    setDoc(lbRef, publicData, { merge: true }).catch((e) => {
+      console.warn('Error actualizando leaderboard público:', e);
+    });
+  }, [
+    accountEmail,
+    accountUid,
+    cloudSyncedUid,
+    state.hasCompletedOnboarding,
+    state.userName,
+    state.petType,
+    state.petPrimaryColor,
+    state.petSecondaryColor,
+    state.humanOutfit,
+    state.humanSkinColor,
+    state.humanGender,
+    state.humanHairColor,
+    petDisplayName,
+    streakDays,
+    bestStreakDays,
+    progressPercent,
+    todayKey,
+  ]);
+
+  // Suscripción en tiempo real a la colección pública leaderboard solo cuando se visita Ranking
+  useEffect(() => {
+    if (!accountUid || !leaderboardActive) {
+      return undefined;
+    }
+    setLeaderboardLoading(true);
+    const q = query(collection(db, 'leaderboard'), orderBy('currentStreak', 'desc'), limit(100));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const tk = formatDateKey(new Date());
+        const items = snap.docs.map((d) => {
+          const raw = d.data() || {};
+          const isToday = raw.todayDate === tk;
+          return {
+            uid: d.id,
+            displayName: raw.displayName || 'Jugador',
+            petType: raw.petType || 'droplet',
+            petName: raw.petName || 'Axo',
+            petPrimaryColor: raw.petPrimaryColor || '#22D3EE',
+            petSecondaryColor: raw.petSecondaryColor || '#CEBDFF',
+            humanOutfit: raw.humanOutfit || 'hoodie',
+            humanSkinColor: raw.humanSkinColor || '#FFDDB5',
+            humanGender: raw.humanGender || 'male',
+            humanHairColor: raw.humanHairColor || '#3B2F2F',
+            currentStreak: Number(raw.currentStreak) || 0,
+            bestStreak: Number(raw.bestStreak) || 0,
+            todayPercent: isToday ? Number(raw.todayPercent) || 0 : 0,
+            todayDate: raw.todayDate || '',
+            cheersCount: Number(raw.cheersCount) || 0,
+          };
+        });
+
+        items.sort((a, b) => {
+          if (b.currentStreak !== a.currentStreak) return b.currentStreak - a.currentStreak;
+          if (b.todayPercent !== a.todayPercent) return b.todayPercent - a.todayPercent;
+          if (b.bestStreak !== a.bestStreak) return b.bestStreak - a.bestStreak;
+          return a.displayName.localeCompare(b.displayName);
+        });
+
+        setLeaderboard(items);
+        setLeaderboardLoading(false);
+      },
+      (err) => {
+        console.warn('No se pudo suscribir al leaderboard:', err);
+        setLeaderboardLoading(false);
+      }
+    );
+    return () => unsub();
+  }, [accountUid, leaderboardActive]);
+
+  const cheeredTodaySet = useMemo(() => {
+    if (state.cheersSentDate !== todayKey || !Array.isArray(state.cheersSentUids)) {
+      return new Set();
+    }
+    return new Set(state.cheersSentUids);
+  }, [state.cheersSentDate, state.cheersSentUids, todayKey]);
+
+  const sendCheer = useCallback(
+    async (targetUid) => {
+      if (!targetUid || !accountUid || targetUid === accountUid) return false;
+      const tk = formatDateKey(new Date());
+      const alreadyList =
+        state.cheersSentDate === tk && Array.isArray(state.cheersSentUids)
+          ? state.cheersSentUids
+          : [];
+      if (alreadyList.includes(targetUid)) return false;
+
+      // Guardar marca diaria local/nube inmediatamente para bloquear doble toque
+      setState((prev) => {
+        const prevList =
+          prev.cheersSentDate === tk && Array.isArray(prev.cheersSentUids)
+            ? prev.cheersSentUids
+            : [];
+        if (prevList.includes(targetUid)) return prev;
+        return {
+          ...prev,
+          cheersSentDate: tk,
+          cheersSentUids: [...prevList, targetUid],
+          totalCheersSent: (Number(prev.totalCheersSent) || 0) + 1,
+        };
+      });
+
+      try {
+        await updateDoc(doc(db, 'leaderboard', targetUid), {
+          cheersCount: increment(1),
+        });
+        return true;
+      } catch (e) {
+        console.warn('No se pudo enviar ¡Salud!:', e);
+        return false;
+      }
+    },
+    [accountUid, state.cheersSentDate, state.cheersSentUids]
+  );
+
+  const [newlyUnlockedPet, setNewlyUnlockedPet] = useState(null);
+
+  const unlockedPetsSet = useMemo(() => {
+    const base = [
+      'droplet',
+      'cat',
+      'dog',
+      'human',
+      'crocodile',
+      'blackhole',
+      'star',
+      'moon',
+    ];
+    const extra = Array.isArray(state.unlockedPets) ? state.unlockedPets : [];
+    return new Set([...base, ...extra]);
+  }, [state.unlockedPets]);
+
+  // Migración única a reglas v3 (5, 10, 15, 20, 30 días): limpia desbloqueos de prueba previos
+  useEffect(() => {
+    if (!accountUid || cloudSyncedUid !== accountUid || !state.hasCompletedOnboarding) return;
+    if (state.unlockRulesVersion === 3) return;
+
+    const maxStreak = Math.max(streakDays, bestStreakDays);
+    const validUnlocked = [];
+    if (maxStreak >= 5) validUnlocked.push('bmo');
+    if (maxStreak >= 10) validUnlocked.push('jake');
+    if (maxStreak >= 15) validUnlocked.push('spiderman');
+    if (maxStreak >= 20) validUnlocked.push('finn');
+    if (maxStreak >= 30) validUnlocked.push('astrocat');
+
+    const base = ['droplet', 'cat', 'dog', 'human', 'crocodile', 'blackhole', 'star', 'moon'];
+    const keepCurrent = base.includes(state.petType) || validUnlocked.includes(state.petType);
+
+    setState((prev) => ({
+      ...prev,
+      unlockedPets: validUnlocked,
+      unlockRulesVersion: 3,
+      petType: keepCurrent ? prev.petType : 'droplet',
+      petVariant: keepCurrent ? prev.petVariant : 'classic',
+    }));
+  }, [
+    accountUid,
+    cloudSyncedUid,
+    state.hasCompletedOnboarding,
+    state.unlockRulesVersion,
+    state.petType,
+    streakDays,
+    bestStreakDays,
+  ]);
+
+  const unlockedSkinsSet = useMemo(() => {
+    const extra = Array.isArray(state.unlockedSkins) ? state.unlockedSkins : [];
+    return new Set(extra);
+  }, [state.unlockedSkins]);
+
+  // Evaluar desbloqueos automáticos permanentes por racha (mascotas y skins)
+  useEffect(() => {
+    if (!accountUid || cloudSyncedUid !== accountUid || !state.hasCompletedOnboarding) return;
+    const currentExtra = Array.isArray(state.unlockedPets) ? state.unlockedPets : [];
+    const currentSet = new Set(currentExtra);
+    const toUnlock = [];
+    const maxStreak = Math.max(streakDays, bestStreakDays);
+
+    if (maxStreak >= 5 && !currentSet.has('bmo')) toUnlock.push('bmo');
+    if (maxStreak >= 10 && !currentSet.has('jake')) toUnlock.push('jake');
+    if (maxStreak >= 15 && !currentSet.has('spiderman')) toUnlock.push('spiderman');
+    if (maxStreak >= 20 && !currentSet.has('finn')) toUnlock.push('finn');
+    if (maxStreak >= 30 && !currentSet.has('astrocat')) toUnlock.push('astrocat');
+
+    const currentSkins = Array.isArray(state.unlockedSkins) ? state.unlockedSkins : [];
+    const skinSet = new Set(currentSkins);
+    const skinsToUnlock = [];
+    if (maxStreak >= 20 && !skinSet.has('jake:cake')) skinsToUnlock.push('jake:cake');
+    if (maxStreak >= 40 && !skinSet.has('finn:baby')) skinsToUnlock.push('finn:baby');
+    if (maxStreak >= 30 && !skinSet.has('spiderman:venom')) skinsToUnlock.push('spiderman:venom');
+    if (maxStreak >= 45 && !skinSet.has('spiderman:antivenom')) skinsToUnlock.push('spiderman:antivenom');
+    if (maxStreak >= 60 && !skinSet.has('spiderman:miles')) skinsToUnlock.push('spiderman:miles');
+
+    if (toUnlock.length > 0 || skinsToUnlock.length > 0) {
+      setState((prev) => ({
+        ...prev,
+        unlockedPets: Array.from(new Set([...(prev.unlockedPets || []), ...toUnlock])),
+        unlockedSkins: Array.from(new Set([...(prev.unlockedSkins || []), ...skinsToUnlock])),
+      }));
+      if (toUnlock.length > 0) {
+        const firstId = toUnlock[0];
+        const found = PET_CATALOG.find((p) => p.id === firstId);
+        setNewlyUnlockedPet(found ? found.name : firstId);
+        const t = setTimeout(() => setNewlyUnlockedPet(null), 4200);
+        return () => clearTimeout(t);
+      }
+    }
+    return undefined;
+  }, [
+    accountUid,
+    cloudSyncedUid,
+    state.hasCompletedOnboarding,
+    state.unlockedPets,
+    state.unlockedSkins,
+    streakDays,
+    bestStreakDays,
+  ]);
+
   return {
     isAuthenticated: Boolean(accountEmail),
     cloudLoading,
     accountEmail,
+    accountUid,
+    leaderboard,
+    leaderboardLoading,
+    setLeaderboardActive,
+    cheeredTodaySet,
+    sendCheer,
+    unlockedPetsSet,
+    unlockedSkinsSet,
+    newlyUnlockedPet,
+    dismissUnlockedPet: () => setNewlyUnlockedPet(null),
     signInOrRegister,
     recoverPassword,
     changePassword,

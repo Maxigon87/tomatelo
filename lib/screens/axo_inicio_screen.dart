@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tomatelo/services/axo_store.dart';
@@ -20,13 +21,25 @@ class AxoInicioScreen extends StatefulWidget {
 class _AxoInicioScreenState extends State<AxoInicioScreen> {
   int _drinkTriggerId = 0;
   String _drinkVessel = 'Vaso';
+  String _drinkVariant = 'drink';
+  final math.Random _rng = math.Random();
 
   AxoStore get store => widget.store;
 
   void _triggerDrink(String vessel) {
+    final r = _rng.nextDouble();
+    final bonkThreshold = vessel == 'Termo' ? 0.72 : 0.88;
+    String variant = 'drink';
+    if (r >= bonkThreshold) {
+      variant = 'bonk';
+      HapticFeedback.heavyImpact();
+    } else if (r >= 0.60) {
+      variant = 'shower';
+    }
     setState(() {
       _drinkTriggerId++;
       _drinkVessel = vessel;
+      _drinkVariant = variant;
     });
   }
 
@@ -323,6 +336,7 @@ class _AxoInicioScreenState extends State<AxoInicioScreen> {
                                     'moon',
                                     'blackhole',
                                     'star',
+                                    'astrocat',
                                   ].contains(store.petType);
                                   final isInWater = store.progressRatio >= 0.45;
                                   final shouldFloat =
@@ -330,13 +344,16 @@ class _AxoInicioScreenState extends State<AxoInicioScreen> {
                                   return Transform.translate(
                                     offset: Offset(
                                       0,
-                                      shouldFloat
-                                          ? (0.5 - store.progressRatio) * 10
-                                          : 6,
+                                      isInWater
+                                          ? (0.45 - store.progressRatio) * 34
+                                          : (shouldFloat
+                                              ? (0.5 - store.progressRatio) * 10
+                                              : 6),
                                     ),
                                     child: InteractivePet(
                                       mood: mood,
                                       petType: store.petType,
+                                      petVariant: store.petVariant,
                                       primaryHex: store.petPrimaryColor,
                                       secondaryHex: store.petSecondaryColor,
                                       humanOutfit: store.humanOutfit,
@@ -348,6 +365,7 @@ class _AxoInicioScreenState extends State<AxoInicioScreen> {
                                       size: 86,
                                       drinkTriggerId: _drinkTriggerId,
                                       drinkVessel: _drinkVessel,
+                                      drinkVariant: _drinkVariant,
                                     ),
                                   );
                                 },

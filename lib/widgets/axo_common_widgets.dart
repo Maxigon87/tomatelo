@@ -292,9 +292,9 @@ class AxoSwitch extends StatelessWidget {
   }
 }
 
-/// Barra inferior estilo Hotbar de Minecraft
+/// Barra inferior estilo Hotbar de Minecraft (4 pestañas: Inicio, Historial, Ranking, Ajustes)
 class AxoBottomNav extends StatelessWidget {
-  final int activeIndex; // 0 = Inicio, 1 = Historial, 2 = Ajustes
+  final int activeIndex; // 0 = Inicio, 1 = Historial, 2 = Ranking, 3 = Ajustes
   final ValueChanged<int> onSelect;
 
   const AxoBottomNav({
@@ -306,7 +306,7 @@ class AxoBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      constraints: const BoxConstraints(maxWidth: 366),
+      constraints: const BoxConstraints(maxWidth: 382),
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
         color: AxoColors.surfaceContainerHigh,
@@ -329,7 +329,7 @@ class AxoBottomNav extends StatelessWidget {
               onTap: () => onSelect(0),
             ),
           ),
-          const SizedBox(width: 5),
+          const SizedBox(width: 4),
           Expanded(
             child: _HotbarSlot(
               icon: Icons.bar_chart_rounded,
@@ -338,13 +338,22 @@ class AxoBottomNav extends StatelessWidget {
               onTap: () => onSelect(1),
             ),
           ),
-          const SizedBox(width: 5),
+          const SizedBox(width: 4),
+          Expanded(
+            child: _HotbarSlot(
+              icon: Icons.emoji_events_rounded,
+              label: 'Ranking',
+              isSelected: activeIndex == 2,
+              onTap: () => onSelect(2),
+            ),
+          ),
+          const SizedBox(width: 4),
           Expanded(
             child: _HotbarSlot(
               icon: Icons.tune_rounded,
               label: 'Ajustes',
-              isSelected: activeIndex == 2,
-              onTap: () => onSelect(2),
+              isSelected: activeIndex == 3,
+              onTap: () => onSelect(3),
             ),
           ),
         ],
@@ -396,8 +405,10 @@ class _HotbarSlot extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: AxoColors.pixel(
-                size: 10,
+                size: 9,
                 color: isSelected
                     ? AxoColors.primary
                     : AxoColors.onSurfaceVariant,

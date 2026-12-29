@@ -1,5 +1,22 @@
 import { memo, useEffect, useState } from 'react';
 
+export const PET_VARIANTS = {
+  jake: [
+    { id: 'classic', label: 'Jake' },
+    { id: 'cake', label: 'Cake', unlockHint: 'Racha de 20 días' },
+  ],
+  finn: [
+    { id: 'classic', label: 'Finn' },
+    { id: 'baby', label: 'Finn Bebé', unlockHint: 'Racha de 40 días' },
+  ],
+  spiderman: [
+    { id: 'classic', label: 'Clásico' },
+    { id: 'venom', label: 'Venom', unlockHint: 'Racha de 30 días' },
+    { id: 'antivenom', label: 'Anti-Venom', unlockHint: 'Racha de 45 días' },
+    { id: 'miles', label: 'Miles Morales', unlockHint: 'Racha de 60 días' },
+  ],
+};
+
 export const PET_CATALOG = [
   { id: 'droplet', label: 'Gotita', defaultHex: '#22D3EE', name: 'Axo' },
   { id: 'cat', label: 'Gato', defaultHex: '#FFB957', name: 'Michi' },
@@ -9,6 +26,35 @@ export const PET_CATALOG = [
   { id: 'blackhole', label: 'Agujero Negro', defaultHex: '#A855F7', name: 'Vórtice' },
   { id: 'star', label: 'Estrella', defaultHex: '#FBBF24', name: 'Nova' },
   { id: 'moon', label: 'Luna', defaultHex: '#CEBDFF', name: 'Luna' },
+  { id: 'bmo', label: 'BMO', defaultHex: '#55B8A6', name: 'BMO', unlockHint: 'Racha de 5 días' },
+  {
+    id: 'spiderman',
+    label: 'Spider-Man',
+    defaultHex: '#EF4444',
+    name: 'Spider-Man',
+    unlockHint: 'Racha de 15 días',
+  },
+  {
+    id: 'jake',
+    label: 'Jake',
+    defaultHex: '#FACC15',
+    name: 'Jake',
+    unlockHint: 'Racha de 10 días',
+  },
+  {
+    id: 'finn',
+    label: 'Finn',
+    defaultHex: '#38BDF8',
+    name: 'Finn',
+    unlockHint: 'Racha de 20 días',
+  },
+  {
+    id: 'astrocat',
+    label: 'Gato Cósmico',
+    defaultHex: '#4C1D95',
+    name: 'Gato Cósmico',
+    unlockHint: 'Racha de 30 días',
+  },
 ];
 
 export const PET_COLOR_PALETTE = [
@@ -43,6 +89,7 @@ function adjustHex(hex, amount) {
 export const AxoSprite = memo(function AxoSprite({
   mood = 'steady',
   petType = 'droplet',
+  petVariant = 'classic',
   primaryHex = '#22D3EE',
   secondaryHex = '#CEBDFF',
   humanOutfit = 'hoodie',
@@ -782,6 +829,440 @@ export const AxoSprite = memo(function AxoSprite({
       break;
     }
 
+    case 'spiderman': {
+      pivots = {
+        ...pivots,
+        head: '32px 26px',
+        armL: '14px 34px',
+        armR: '50px 34px',
+        legL: '24px 49px',
+        legR: '40px 49px',
+      };
+      const isVenom = petVariant === 'venom';
+      const isAntiVenom = petVariant === 'antivenom';
+      const isMiles = petVariant === 'miles';
+
+      const suitMain = isVenom
+        ? '#111827'
+        : isAntiVenom
+        ? '#F8FAFC'
+        : isMiles
+        ? '#111827'
+        : '#EF4444';
+      const suitMainDark = isVenom
+        ? '#030712'
+        : isAntiVenom
+        ? '#CBD5E1'
+        : isMiles
+        ? '#030712'
+        : '#B91C1C';
+      const suitSecondary = isVenom
+        ? '#1F2937'
+        : isAntiVenom
+        ? '#E2E8F0'
+        : isMiles
+        ? '#1F2937'
+        : '#1D4ED8';
+      const webLineCol = isVenom
+        ? '#374151'
+        : isAntiVenom
+        ? '#64748B'
+        : isMiles
+        ? '#EF4444'
+        : '#7F1D1D';
+      const eyeFill = isAntiVenom ? '#0A0E13' : white;
+      const spiderCol = isVenom ? white : isMiles ? '#EF4444' : eye;
+
+      // Cabeza máscara con contorno y líneas sutiles de telaraña
+      pHead(17, 5, 30, 26, eye);
+      pHead(19, 7, 26, 22, suitMain);
+      pHead(19, 25, 26, 4, suitMainDark);
+      // Líneas sutiles de telaraña en frente y mejillas
+      pHead(31, 7, 2, 10, webLineCol);
+      pHead(24, 8, 1, 6, webLineCol);
+      pHead(39, 8, 1, 6, webLineCol);
+      pHead(19, 13, 26, 1, webLineCol);
+      pHead(20, 22, 6, 1, webLineCol);
+      pHead(38, 22, 6, 1, webLineCol);
+
+      // Ojos grandes almendrados/triangulares con borde negro grueso
+      pHead(20, 14, 9, 8, eye);
+      pHead(35, 14, 9, 8, eye);
+      pHead(21, 15, 7, 5, eyeFill);
+      pHead(22, 20, 5, 1, eyeFill);
+      pHead(36, 15, 7, 5, eyeFill);
+      pHead(37, 20, 5, 1, eyeFill);
+      if (isSleeping || isBlinking) {
+        pHead(21, 15, 7, 5, suitMainDark);
+        pHead(36, 15, 7, 5, suitMainDark);
+        pHead(21, 19, 7, 2, eye);
+        pHead(36, 19, 7, 2, eye);
+      }
+
+      // Torso con arañita en el pecho
+      pBody(16, 31, 32, 18, eye);
+      pBody(18, 32, 28, 16, suitSecondary);
+      pBody(23, 32, 18, 14, suitMain);
+      pBody(23, 44, 18, 4, suitMainDark);
+      // Araña en el pecho
+      pBody(30, 36, 4, 5, spiderCol);
+      pBody(28, 35, 2, 2, spiderCol);
+      pBody(34, 35, 2, 2, spiderCol);
+      pBody(28, 39, 2, 2, spiderCol);
+      pBody(34, 39, 2, 2, spiderCol);
+
+      // Brazos y guantes
+      pArmL(10, 32, 6, 16, eye);
+      pArmL(11, 33, 4, 7, suitSecondary);
+      pArmL(11, 40, 4, 7, isMiles ? '#EF4444' : suitMain);
+      pArmR(48, 32, 6, 16, eye);
+      pArmR(49, 33, 4, 7, suitSecondary);
+      pArmR(49, 40, 4, 7, isMiles ? '#EF4444' : suitMain);
+
+      // Piernas y botas
+      pLegL(19, 48, 11, 11, eye);
+      pLegL(20, 49, 9, 5, suitSecondary);
+      pLegL(20, 54, 9, 4, isMiles ? '#EF4444' : suitMain);
+      pLegR(34, 48, 11, 11, eye);
+      pLegR(35, 49, 9, 5, suitSecondary);
+      pLegR(35, 54, 9, 4, isMiles ? '#EF4444' : suitMain);
+
+      drawSparkles64();
+      break;
+    }
+
+    case 'jake': {
+      pivots = {
+        ...pivots,
+        armL: '12px 36px',
+        armR: '52px 36px',
+        legL: '21px 50px',
+        legR: '43px 50px',
+        earL: '13px 20px',
+        earR: '51px 20px',
+      };
+      const isCake = petVariant === 'cake';
+      const jakeGold = isCake ? '#F8FAFC' : '#FBBF24';
+      const jakeLight = isCake ? '#FFFFFF' : '#FDE047';
+      const jakeDark = isCake ? '#FB923C' : '#D97706';
+
+      if (isCake) {
+        // Cake: orejas puntiagudas arriba
+        pEarL(13, 4, 8, 9, eye);
+        pEarL(14, 5, 6, 7, '#FB923C');
+        pEarR(43, 4, 8, 9, eye);
+        pEarR(44, 5, 6, 7, '#B45309');
+      }
+
+      // Cuerpo redondeado y compacto
+      pBody(14, 11, 36, 39, eye);
+      pBody(12, 16, 40, 30, eye);
+      pBody(15, 13, 34, 35, jakeGold);
+      pBody(14, 17, 36, 28, jakeGold);
+      pBody(18, 13, 28, 4, jakeLight);
+      pBody(16, 44, 32, 4, jakeDark);
+      if (isCake) {
+        // Manchas naranjas/marrones de Cake
+        pBody(15, 15, 9, 8, '#FB923C');
+        pBody(39, 31, 8, 9, '#B45309');
+      }
+
+      // Ojos icónicos de Jake: casi todo blanco arriba y negro/oscuro abajo y al costado
+      if (isSleeping || isBlinking) {
+        pHead(17, 21, 10, 3, eye);
+        pHead(37, 21, 10, 3, eye);
+      } else {
+        // Base negra abajo y al costado
+        pHead(16, 17, 11, 11, '#1F2937');
+        pHead(37, 17, 11, 11, '#1F2937');
+        // Parte blanca grande arriba
+        pHead(16, 17, 8, 7, white);
+        pHead(37, 17, 8, 7, white);
+      }
+
+      // Hocico/papada caída característica en dorado oscuro + nariz ovalada oscura
+      pHead(22, 26, 20, 11, jakeDark);
+      pHead(25, 27, 14, 7, jakeGold);
+      pHead(28, 28, 8, 6, '#1F2937');
+      pHead(29, 29, 3, 2, '#374151');
+
+      // Bracitos y patitas amarillas finas con contorno
+      pArmL(8, 33, 6, 12, eye);
+      pArmL(9, 34, 4, 10, jakeGold);
+      pArmR(50, 33, 6, 12, eye);
+      pArmR(51, 34, 4, 10, jakeGold);
+
+      pLegL(19, 49, 8, 10, eye);
+      pLegL(20, 50, 6, 8, jakeGold);
+      pLegL(17, 56, 4, 3, eye);
+      pLegL(18, 57, 3, 1, jakeGold);
+
+      pLegR(37, 49, 8, 10, eye);
+      pLegR(38, 50, 6, 8, jakeGold);
+      pLegR(43, 56, 4, 3, eye);
+      pLegR(43, 57, 3, 1, jakeGold);
+
+      drawSparkles64();
+      break;
+    }
+
+    case 'finn': {
+      pivots = {
+        ...pivots,
+        head: '32px 29px',
+        armL: '15px 34px',
+        armR: '49px 34px',
+        legL: '24px 48px',
+        legR: '40px 48px',
+      };
+      const isBabyFinn = petVariant === 'baby';
+      const finnTee = '#38BDF8';
+      const finnPack = '#22C55E';
+      const finnPackDark = '#15803D';
+      const finnShort = '#1E3A8A';
+
+      if (isBabyFinn) {
+        // Finn Bebé: más chiquito y proporcionado, gorrito blanco con mejillas rosadas
+        pHead(19, 10, 7, 6, eye);
+        pHead(38, 10, 7, 6, eye);
+        pHead(20, 11, 5, 4, white);
+        pHead(39, 11, 5, 4, white);
+
+        pHead(18, 14, 28, 20, eye);
+        pHead(20, 15, 24, 18, white);
+        pHead(22, 18, 20, 12, '#FFDDB5');
+        // Mejillas rosadas
+        pHead(23, 25, 3, 2, blush);
+        pHead(38, 25, 3, 2, blush);
+        if (isSleeping || isBlinking) {
+          pHead(26, 22, 3, 1, eye);
+          pHead(35, 22, 3, 1, eye);
+        } else {
+          pHead(26, 21, 2, 3, eye);
+          pHead(36, 21, 2, 3, eye);
+        }
+        pHead(30, 26, 4, 2, eye);
+
+        // Cuerpito más corto sin ropa, solo con pañal blanco
+        pBody(20, 34, 24, 9, eye);
+        pBody(21, 35, 22, 7, '#FFDDB5');
+        pBody(21, 41, 22, 7, eye);
+        pBody(22, 42, 20, 5, white);
+        pBody(22, 42, 20, 1, '#CBD5E1'); // Borde superior del pañal
+        pBody(23, 44, 3, 2, '#94A3B8'); // Broche izquierdo
+        pBody(38, 44, 3, 2, '#94A3B8'); // Broche derecho
+        pArmL(15, 35, 5, 9, eye);
+        pArmL(16, 36, 3, 7, '#FFDDB5');
+        pArmR(44, 35, 5, 9, eye);
+        pArmR(45, 36, 3, 7, '#FFDDB5');
+        pLegL(22, 48, 7, 7, eye);
+        pLegL(23, 49, 5, 5, '#FFDDB5');
+        pLegR(35, 48, 7, 7, eye);
+        pLegR(36, 49, 5, 5, '#FFDDB5');
+
+        drawSparkles64();
+        break;
+      }
+
+      // Mochila verde asomando por la espalda/costado
+      addRect('backExtra', 11, 30, 8, 16, eye);
+      addRect('backExtra', 12, 31, 6, 14, finnPack);
+      addRect('backExtra', 45, 30, 8, 16, eye);
+      addRect('backExtra', 46, 31, 6, 14, finnPackDark);
+
+      // Gorrito blanco clásico con dos orejitas redondas arriba
+      pHead(16, 4, 9, 8, eye);
+      pHead(39, 4, 9, 8, eye);
+      pHead(17, 5, 7, 6, white);
+      pHead(40, 5, 7, 6, white);
+
+      pHead(16, 9, 32, 23, eye);
+      pHead(18, 10, 28, 21, white);
+      // Cara redonda piel clara enmarcada por el gorro
+      pHead(21, 14, 22, 14, '#FFDDB5');
+      // Ojos de puntito negro y sonrisa simpática
+      if (isSleeping || isBlinking) {
+        pHead(25, 20, 3, 1, eye);
+        pHead(36, 20, 3, 1, eye);
+      } else {
+        pHead(25, 19, 3, 3, eye);
+        pHead(36, 19, 3, 3, eye);
+      }
+      pHead(29, 23, 6, 2, eye);
+
+      // Remera celeste y short azul oscuro
+      pBody(17, 32, 30, 11, eye);
+      pBody(18, 33, 28, 9, finnTee);
+      pBody(18, 43, 28, 6, eye);
+      pBody(19, 44, 26, 4, finnShort);
+
+      // Brazos
+      pArmL(11, 33, 6, 13, eye);
+      pArmL(12, 34, 4, 4, finnTee);
+      pArmL(12, 38, 4, 7, '#FFDDB5');
+
+      pArmR(47, 33, 6, 13, eye);
+      pArmR(48, 34, 4, 4, finnTee);
+      pArmR(48, 38, 4, 7, '#FFDDB5');
+
+      // Piernas con medias blancas y zapatitos negros
+      pLegL(20, 48, 9, 10, eye);
+      pLegL(21, 49, 7, 4, '#FFDDB5');
+      pLegL(21, 53, 7, 3, white);
+      pLegL(20, 56, 9, 3, eye);
+
+      pLegR(35, 48, 9, 10, eye);
+      pLegR(36, 49, 7, 4, '#FFDDB5');
+      pLegR(36, 53, 7, 3, white);
+      pLegR(35, 56, 9, 3, eye);
+
+      drawSparkles64();
+      break;
+    }
+
+    case 'astrocat': {
+      pivots = {
+        ...pivots,
+        tail: '47px 43px',
+        armL: '14px 39px',
+        armR: '50px 39px',
+        legL: '20px 49px',
+        legR: '44px 49px',
+        earL: '16px 16px',
+        earR: '48px 16px',
+      };
+      const cosmoDark = '#1E1B4B';
+      const cosmoMid = '#4C1D95';
+      const cosmoLight = '#7C3AED';
+      const cosmoCyan = '#22D3EE';
+
+      // Estrellitas cósmicas orbitando alrededor
+      addRect('orbitBack', 6, 11, 3, 3, cosmoCyan);
+      addRect('orbitBack', 55, 48, 3, 3, '#A855F7');
+      addRect('orbitBack', 53, 13, 2, 2, white);
+
+      // Cola cósmica
+      pTail(47, 36, 6, 12, eye);
+      pTail(50, 30, 6, 9, eye);
+      pTail(48, 37, 4, 10, cosmoDark);
+      pTail(51, 31, 4, 7, cosmoLight);
+
+      // Orejas puntiagudas
+      pEarL(11, 7, 9, 10, eye);
+      pEarL(13, 5, 5, 3, eye);
+      pEarL(13, 7, 6, 9, cosmoDark);
+      pEarL(14, 9, 4, 6, cosmoCyan);
+
+      pEarR(44, 7, 9, 10, eye);
+      pEarR(46, 5, 5, 3, eye);
+      pEarR(45, 7, 6, 9, cosmoDark);
+      pEarR(46, 9, 4, 6, cosmoCyan);
+
+      // Cuerpo oscuro/violeta con estrella en el pecho
+      pBody(12, 15, 40, 32, eye);
+      pBody(10, 18, 44, 26, eye);
+      pBody(14, 16, 36, 30, cosmoMid);
+      pBody(12, 19, 40, 24, cosmoMid);
+      pBody(16, 16, 32, 4, cosmoLight);
+      pBody(29, 39, 6, 6, cosmoCyan);
+      pBody(31, 41, 2, 2, white);
+
+      // Ojitos brillantes cian
+      drawFace64(19, 40, 24, 34, cosmoCyan, false);
+
+      // Patitas
+      pArmL(7, 37, 7, 9, eye);
+      pArmL(8, 38, 5, 7, cosmoDark);
+      pArmR(50, 37, 7, 9, eye);
+      pArmR(51, 38, 5, 7, cosmoDark);
+      pLegL(15, 49, 11, 9, eye);
+      pLegL(16, 50, 9, 7, cosmoDark);
+      pLegR(38, 49, 11, 9, eye);
+      pLegR(39, 50, 9, 7, cosmoDark);
+
+      drawSparkles64();
+      break;
+    }
+
+    case 'bmo': {
+      pivots = {
+        ...pivots,
+        armL: '14px 36px',
+        armR: '50px 36px',
+        legL: '24px 51px',
+        legR: '40px 51px',
+      };
+      const bmoBody = '#55B8A6';
+      const bmoOutline = '#133C38';
+      const bmoScreen = '#D8F3DC';
+
+      // Cuerpo consola rectangular con contorno oscuro
+      pBody(16, 7, 32, 44, bmoOutline);
+      pBody(14, 9, 36, 40, bmoOutline);
+      pBody(16, 9, 32, 40, bmoBody);
+
+      // Pantalla verde menta claro (o pantalla azul/roja de ERROR 404 si está noqueado)
+      pHead(19, 12, 26, 17, isDizzy ? '#1E3A8A' : bmoScreen);
+      if (isDizzy) {
+        // Pixel art "404" en blanco/rojo sobre la pantalla de BMO
+        // Primer "4"
+        pHead(21, 16, 1, 4, '#F8FAFC');
+        pHead(21, 19, 4, 1, '#F8FAFC');
+        pHead(24, 16, 1, 7, '#F8FAFC');
+        // "0"
+        pHead(28, 16, 4, 1, '#FB7185');
+        pHead(28, 22, 4, 1, '#FB7185');
+        pHead(28, 16, 1, 7, '#FB7185');
+        pHead(31, 16, 1, 7, '#FB7185');
+        // Segundo "4"
+        pHead(35, 16, 1, 4, '#F8FAFC');
+        pHead(35, 19, 4, 1, '#F8FAFC');
+        pHead(38, 16, 1, 7, '#F8FAFC');
+      } else if (isSleeping || isBlinking) {
+        pHead(23, 19, 4, 2, bmoOutline);
+        pHead(37, 19, 4, 2, bmoOutline);
+        pHead(28, 22, 8, 2, bmoOutline);
+      } else if (mood === 'radiant') {
+        pHead(23, 18, 3, 3, bmoOutline);
+        pHead(38, 18, 3, 3, bmoOutline);
+        pHead(27, 22, 10, 2, bmoOutline);
+        pHead(29, 24, 6, 1, bmoOutline);
+      } else {
+        pHead(23, 18, 3, 3, bmoOutline);
+        pHead(38, 18, 3, 3, bmoOutline);
+        pHead(27, 21, 10, 2, bmoOutline);
+      }
+
+      // Ranura de disco y botón azul
+      pBody(19, 32, 12, 2, bmoOutline);
+      pBody(40, 32, 3, 3, '#3B4CCA');
+
+      // Cruceta amarilla (+)
+      pBody(21, 37, 2, 7, '#FACC15');
+      pBody(19, 39, 6, 3, '#FACC15');
+
+      // Botones de colores (celeste, rojo, verde)
+      pBody(35, 39, 3, 3, '#38BDF8');
+      pBody(41, 39, 3, 3, '#4ADE80');
+      pBody(38, 42, 3, 3, '#E11D48');
+
+      // Dos botoncitos inferiores
+      pBody(19, 46, 4, 2, bmoOutline);
+      pBody(26, 46, 4, 2, bmoOutline);
+
+      // Bracitos y patitas finas oscuras
+      pArmL(10, 35, 4, 2, bmoOutline);
+      pArmL(10, 37, 2, 5, bmoOutline);
+      pArmR(50, 35, 4, 2, bmoOutline);
+      pArmR(52, 37, 2, 5, bmoOutline);
+
+      pLegL(22, 51, 3, 9, bmoOutline);
+      pLegR(39, 51, 3, 9, bmoOutline);
+
+      drawSparkles64();
+      break;
+    }
+
     case 'droplet':
     default: {
       pivots = {
@@ -932,7 +1413,7 @@ export const AxoSprite = memo(function AxoSprite({
     <svg
       viewBox="0 0 64 64"
       className={`w-full h-full pixel-art overflow-visible ${
-        floating && !underwater && !isDizzy ? 'axo-bob' : ''
+        (floating || underwater) && !isDizzy ? 'axo-bob' : ''
       }`}
       style={{
         transform: swimTiltDeg !== 0 ? `rotate(${swimTiltDeg}deg)` : undefined,

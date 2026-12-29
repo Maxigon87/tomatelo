@@ -49,6 +49,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 450));
     expect(find.text('Tu progreso'), findsOneWidget);
 
+    await tester.tap(find.text('Ranking'));
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('PODIO TOP 3'), findsOneWidget);
+
     await tester.tap(find.text('Ajustes'));
     await tester.pump(const Duration(milliseconds: 450));
     expect(find.text('Configuración'), findsOneWidget);

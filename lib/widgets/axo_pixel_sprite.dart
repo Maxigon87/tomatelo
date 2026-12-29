@@ -8,11 +8,13 @@ class PetCatalogItem {
   final String id;
   final String label;
   final String defaultHex;
+  final String? unlockHint;
 
   const PetCatalogItem({
     required this.id,
     required this.label,
     required this.defaultHex,
+    this.unlockHint,
   });
 }
 
@@ -25,11 +27,42 @@ const List<PetCatalogItem> kAxoPetCatalog = [
   PetCatalogItem(id: 'blackhole', label: 'Agujero Negro', defaultHex: '#A855F7'),
   PetCatalogItem(id: 'star', label: 'Estrella', defaultHex: '#FBBF24'),
   PetCatalogItem(id: 'moon', label: 'Luna', defaultHex: '#CEBDFF'),
+  PetCatalogItem(
+    id: 'bmo',
+    label: 'BMO',
+    defaultHex: '#55B8A6',
+    unlockHint: 'Racha de 5 días',
+  ),
+  PetCatalogItem(
+    id: 'spiderman',
+    label: 'Spider-Man',
+    defaultHex: '#EF4444',
+    unlockHint: 'Racha de 15 días',
+  ),
+  PetCatalogItem(
+    id: 'jake',
+    label: 'Jake',
+    defaultHex: '#FACC15',
+    unlockHint: 'Racha de 10 días',
+  ),
+  PetCatalogItem(
+    id: 'finn',
+    label: 'Finn',
+    defaultHex: '#38BDF8',
+    unlockHint: 'Racha de 20 días',
+  ),
+  PetCatalogItem(
+    id: 'astrocat',
+    label: 'Gato Cósmico',
+    defaultHex: '#4C1D95',
+    unlockHint: 'Racha de 30 días',
+  ),
 ];
 
 class AxoPixelSprite extends StatefulWidget {
   final AxoMood mood;
   final String petType;
+  final String petVariant;
   final String primaryHex;
   final String secondaryHex;
   final String humanOutfit;
@@ -44,6 +77,7 @@ class AxoPixelSprite extends StatefulWidget {
     super.key,
     required this.mood,
     this.petType = 'droplet',
+    this.petVariant = 'classic',
     this.primaryHex = '#22D3EE',
     this.secondaryHex = '#CEBDFF',
     this.humanOutfit = 'hoodie',
@@ -100,6 +134,7 @@ class _AxoPixelSpriteState extends State<AxoPixelSprite>
         painter: _AxoMultiPetPainter(
           mood: widget.mood,
           petType: widget.petType,
+          petVariant: widget.petVariant,
           primaryColor: AxoColors.fromHex(widget.primaryHex),
           secondaryColor: AxoColors.fromHex(
             widget.secondaryHex,
@@ -140,6 +175,7 @@ class _AxoPixelSpriteState extends State<AxoPixelSprite>
 class _AxoMultiPetPainter extends CustomPainter {
   final AxoMood mood;
   final String petType;
+  final String petVariant;
   final Color primaryColor;
   final Color secondaryColor;
   final String humanOutfit;
@@ -151,6 +187,7 @@ class _AxoMultiPetPainter extends CustomPainter {
   _AxoMultiPetPainter({
     required this.mood,
     required this.petType,
+    required this.petVariant,
     required this.primaryColor,
     required this.secondaryColor,
     required this.humanOutfit,
@@ -417,6 +454,175 @@ class _AxoMultiPetPainter extends CustomPainter {
         drawSparkles();
         break;
 
+      case 'spiderman':
+        final isVenom = petVariant == 'venom';
+        final isAntiVenom = petVariant == 'antivenom';
+        final isMiles = petVariant == 'miles';
+        final suitMain = isVenom || isMiles
+            ? const Color(0xFF111827)
+            : (isAntiVenom ? const Color(0xFFF8FAFC) : const Color(0xFFEF4444));
+        final suitMainDark = isVenom || isMiles
+            ? const Color(0xFF030712)
+            : (isAntiVenom ? const Color(0xFFCBD5E1) : const Color(0xFFB91C1C));
+        final suitSec = isVenom || isMiles
+            ? const Color(0xFF1F2937)
+            : (isAntiVenom ? const Color(0xFFE2E8F0) : const Color(0xFF1D4ED8));
+        final webCol = isMiles
+            ? const Color(0xFFEF4444)
+            : (isAntiVenom ? const Color(0xFF64748B) : const Color(0xFF7F1D1D));
+        final eyeFill = isAntiVenom ? eye : white;
+        final spiderCol = isVenom ? white : (isMiles ? const Color(0xFFEF4444) : eye);
+
+        px(8, 2, 16, 13, eye);
+        px(9, 3, 14, 11, suitMain);
+        px(9, 12, 14, 2, suitMainDark);
+        px(15, 3, 2, 5, webCol);
+        px(9, 6, 14, 1, webCol);
+        px(10, 7, 5, 4, eye);
+        px(17, 7, 5, 4, eye);
+        px(11, 8, 3, 2, eyeFill);
+        px(18, 8, 3, 2, eyeFill);
+        px(8, 15, 16, 10, eye);
+        px(9, 16, 14, 8, suitSec);
+        px(12, 16, 8, 7, suitMain);
+        px(15, 18, 2, 3, spiderCol);
+        px(5, 16, 3, 8, suitSec);
+        px(5, 20, 3, 4, isMiles ? const Color(0xFFEF4444) : suitMain);
+        px(24, 16, 3, 8, suitSec);
+        px(24, 20, 3, 4, isMiles ? const Color(0xFFEF4444) : suitMain);
+        px(10, 25, 5, 5, suitSec);
+        px(10, 27, 5, 3, isMiles ? const Color(0xFFEF4444) : suitMain);
+        px(17, 25, 5, 5, suitSec);
+        px(17, 27, 5, 3, isMiles ? const Color(0xFFEF4444) : suitMain);
+        drawSparkles();
+        break;
+
+      case 'jake':
+        final isCake = petVariant == 'cake';
+        final jakeGold = isCake ? const Color(0xFFF8FAFC) : const Color(0xFFFBBF24);
+        final jakeDark = isCake ? const Color(0xFFFB923C) : const Color(0xFFD97706);
+        if (isCake) {
+          px(6, 2, 4, 5, eye);
+          px(7, 3, 2, 3, const Color(0xFFFB923C));
+          px(22, 2, 4, 5, eye);
+          px(23, 3, 2, 3, const Color(0xFFB45309));
+        }
+        px(7, 5, 18, 20, eye);
+        px(8, 6, 16, 18, jakeGold);
+        if (isCake) {
+          px(8, 7, 5, 4, const Color(0xFFFB923C));
+          px(19, 15, 5, 5, const Color(0xFFB45309));
+        }
+        // Ojos icónicos de Jake: blancos arriba, negros abajo/costado
+        px(8, 8, 6, 6, const Color(0xFF1F2937));
+        px(18, 8, 6, 6, const Color(0xFF1F2937));
+        px(8, 8, 4, 4, white);
+        px(18, 8, 4, 4, white);
+        // Papada dorada oscura y nariz ovalada
+        px(11, 13, 10, 6, jakeDark);
+        px(13, 14, 6, 3, jakeGold);
+        px(14, 14, 4, 3, const Color(0xFF1F2937));
+        // Bracitos y patitas finas
+        px(4, 17, 3, 6, jakeGold);
+        px(25, 17, 3, 6, jakeGold);
+        px(10, 25, 4, 5, jakeGold);
+        px(18, 25, 4, 5, jakeGold);
+        drawSparkles();
+        break;
+
+      case 'finn':
+        final isBaby = petVariant == 'baby';
+        const finnTee = Color(0xFF38BDF8);
+        const finnPack = Color(0xFF22C55E);
+        const finnShort = Color(0xFF1E3A8A);
+        if (isBaby) {
+          px(10, 5, 3, 3, white);
+          px(19, 5, 3, 3, white);
+          px(9, 7, 14, 10, eye);
+          px(10, 8, 12, 8, white);
+          px(11, 9, 10, 6, const Color(0xFFFFDDB5));
+          px(11, 13, 2, 1, const Color(0xFFFB7185));
+          px(19, 13, 2, 1, const Color(0xFFFB7185));
+          px(13, 11, 1, 1, eye);
+          px(18, 11, 1, 1, eye);
+          px(15, 13, 2, 1, eye);
+          px(10, 17, 12, 5, const Color(0xFFFFDDB5));
+          px(10, 22, 12, 3, white);
+          px(10, 22, 12, 1, const Color(0xFFCBD5E1));
+          px(8, 18, 2, 4, const Color(0xFFFFDDB5));
+          px(22, 18, 2, 4, const Color(0xFFFFDDB5));
+          px(11, 25, 3, 4, const Color(0xFFFFDDB5));
+          px(18, 25, 3, 4, const Color(0xFFFFDDB5));
+          drawSparkles();
+          break;
+        }
+        // Mochila verde
+        px(5, 15, 4, 8, finnPack);
+        px(23, 15, 4, 8, finnPack);
+        // Gorrito blanco con orejitas
+        px(8, 2, 4, 4, white);
+        px(20, 2, 4, 4, white);
+        px(8, 5, 16, 11, eye);
+        px(9, 6, 14, 9, white);
+        px(11, 8, 10, 6, const Color(0xFFFFDDB5));
+        px(13, 10, 1, 1, eye);
+        px(18, 10, 1, 1, eye);
+        px(14, 12, 4, 1, eye);
+        // Remera celeste y short azul oscuro
+        px(9, 16, 14, 6, finnTee);
+        px(9, 22, 14, 3, finnShort);
+        px(6, 17, 3, 6, const Color(0xFFFFDDB5));
+        px(23, 17, 3, 6, const Color(0xFFFFDDB5));
+        px(10, 25, 4, 3, white);
+        px(18, 25, 4, 3, white);
+        px(10, 28, 4, 2, eye);
+        px(18, 28, 4, 2, eye);
+        drawSparkles();
+        break;
+
+      case 'astrocat':
+        const cosmoDark = Color(0xFF1E1B4B);
+        const cosmoMid = Color(0xFF4C1D95);
+        const cosmoCyan = Color(0xFF22D3EE);
+        px(5, 4, 3, 4, eye);
+        px(24, 4, 3, 4, eye);
+        px(6, 5, 2, 3, cosmoCyan);
+        px(24, 5, 2, 3, cosmoCyan);
+        px(6, 7, 20, 17, eye);
+        px(7, 8, 18, 15, cosmoMid);
+        px(14, 19, 4, 3, cosmoCyan);
+        px(8, 24, 5, 3, cosmoDark);
+        px(19, 24, 5, 3, cosmoDark);
+        drawCuteEyesAndMouth(lx: 10, rx: 20, ey: 12, my: 17, faceCol: cosmoCyan);
+        drawSparkles();
+        break;
+
+      case 'bmo':
+        const bmoBody = Color(0xFF55B8A6);
+        const bmoOutline = Color(0xFF133C38);
+        const bmoScreen = Color(0xFFD8F3DC);
+        px(7, 3, 18, 23, bmoOutline);
+        px(8, 4, 16, 21, bmoBody);
+        px(10, 6, 12, 9, bmoScreen);
+        px(12, 9, 2, 2, bmoOutline);
+        px(18, 9, 2, 2, bmoOutline);
+        px(14, 11, 4, 1, bmoOutline);
+        px(10, 16, 6, 1, bmoOutline);
+        px(20, 16, 2, 2, const Color(0xFF3B4CCA));
+        px(11, 19, 1, 3, const Color(0xFFFACC15));
+        px(10, 20, 3, 1, const Color(0xFFFACC15));
+        px(18, 19, 2, 2, const Color(0xFF38BDF8));
+        px(21, 19, 2, 2, const Color(0xFF4ADE80));
+        px(19, 21, 2, 2, const Color(0xFFE11D48));
+        px(10, 23, 2, 1, bmoOutline);
+        px(13, 23, 2, 1, bmoOutline);
+        px(5, 17, 2, 4, bmoOutline);
+        px(25, 17, 2, 4, bmoOutline);
+        px(11, 26, 2, 4, bmoOutline);
+        px(19, 26, 2, 4, bmoOutline);
+        drawSparkles();
+        break;
+
       case 'droplet':
       default:
         // Gotita Axo 32x32 con contorno, sombreado y aletas
@@ -465,6 +671,7 @@ class _AxoMultiPetPainter extends CustomPainter {
   bool shouldRepaint(covariant _AxoMultiPetPainter oldDelegate) {
     return oldDelegate.mood != mood ||
         oldDelegate.petType != petType ||
+        oldDelegate.petVariant != petVariant ||
         oldDelegate.primaryColor != primaryColor ||
         oldDelegate.secondaryColor != secondaryColor ||
         oldDelegate.humanOutfit != humanOutfit ||

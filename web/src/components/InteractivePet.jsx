@@ -5,6 +5,7 @@ import { PixelVesselSprite } from './PixelVesselSprite';
 export function InteractivePet({
   mood,
   petType,
+  petVariant = 'classic',
   primaryHex,
   secondaryHex,
   humanOutfit,
@@ -21,6 +22,7 @@ export function InteractivePet({
   const [particleKey, setParticleKey] = useState(0);
   const [isHit, setIsHit] = useState(false);
   const [isDizzy, setIsDizzy] = useState(false);
+  const [specialAnim, setSpecialAnim] = useState(null); // 'jake' | 'finn' | 'spiderman'
   const [showDust, setShowDust] = useState(false);
   const [activeDrink, setActiveDrink] = useState(null); // { key, vessel }
   const drinkTimerRef = useRef(null);
@@ -71,6 +73,12 @@ export function InteractivePet({
     const step = (now) => {
       if (typeof document !== 'undefined' && document.hidden) {
         last = now;
+        rafId = requestAnimationFrame(step);
+        return;
+      }
+
+      // Limitar a ~30 FPS para reducir trabajo en CPU/GPU
+      if (now - last < 33) {
         rafId = requestAnimationFrame(step);
         return;
       }
@@ -175,18 +183,38 @@ export function InteractivePet({
   useEffect(() => {
     if (!drinkEvent || !drinkEvent.key) return undefined;
     if (drinkTimerRef.current) clearTimeout(drinkTimerRef.current);
+    const variant = drinkEvent.variant || 'drink';
+    const durMs = variant === 'bonk' ? 1560 : variant === 'shower' ? 1020 : 930;
     setActiveDrink(drinkEvent);
-    aiRef.current.waitUntil = Math.max(aiRef.current.waitUntil, performance.now() + 950);
-    updateLookDir(1);
+    aiRef.current.waitUntil = Math.max(aiRef.current.waitUntil, performance.now() + durMs + 60);
+
+    if (variant === 'bonk') {
+      setIsDizzy(true);
+      setIsHit(false);
+    } else if (variant === 'shower') {
+      setIsHit(true);
+      updateLookDir(0);
+    } else {
+      updateLookDir(1);
+    }
+
     setAnimClass('');
     const raf = requestAnimationFrame(() => {
-      setAnimClass('pet-anim-drink');
+      setAnimClass(
+        variant === 'bonk'
+          ? 'pet-anim-bonk'
+          : variant === 'shower'
+          ? 'pet-anim-shower'
+          : 'pet-anim-drink'
+      );
     });
     drinkTimerRef.current = setTimeout(() => {
       setActiveDrink(null);
+      setIsDizzy(false);
+      setIsHit(false);
       setAnimClass('');
       updateLookDir(0);
-    }, 930);
+    }, durMs);
     return () => {
       cancelAnimationFrame(raf);
       if (drinkTimerRef.current) clearTimeout(drinkTimerRef.current);
@@ -194,19 +222,39 @@ export function InteractivePet({
   }, [drinkEvent?.key]);
 
   const handleTap = () => {
-    if (isDizzy) return;
+    if (isDizzy || specialAnim) return;
     const now = Date.now();
-    tapTimesRef.current = [...tapTimesRef.current.filter((t) => now - t < 2200), now];
+    tapTimesRef.current = [...tapTimesRef.current.filter((t) => now - t < 1500), now];
 
     if (timerRef.current) clearTimeout(timerRef.current);
     if (hitTimerRef.current) clearTimeout(hitTimerRef.current);
     if (dustTimerRef.current) clearTimeout(dustTimerRef.current);
 
-    if (tapTimesRef.current.length >= 5) {
+    if (tapTimesRef.current.length >= 4) {
       tapTimesRef.current = [];
       if (navigator.vibrate) navigator.vibrate([25, 45, 35]);
       setIsHit(false);
       setIsWaving(false);
+
+      if (petType === 'jake' || petType === 'finn' || petType === 'spiderman') {
+        setSpecialAnim(petType);
+        setAnimClass(
+          petType === 'jake'
+            ? 'pet-anim-jake-wild'
+            : petType === 'finn'
+            ? 'pet-anim-finn-sword'
+            : 'pet-anim-spiderman'
+        );
+        setParticleKey((k) => k + 1);
+        const dur = petType === 'spiderman' ? 2050 : 1220;
+        timerRef.current = setTimeout(() => {
+          setSpecialAnim(null);
+          setAnimClass('');
+          aiRef.current.waitUntil = performance.now() + 450;
+        }, dur);
+        return;
+      }
+
       setIsDizzy(true);
       setShowDust(false);
       setAnimClass(underwater ? 'pet-anim-dizzy-swim' : 'pet-anim-dizzy');
@@ -252,6 +300,16 @@ export function InteractivePet({
 
   const renderParticle = () => {
     if (isDizzy) {
+      if (petType === 'bmo') {
+        return (
+          <span
+            aria-hidden="true"
+            className="pet-particle-float absolute -top-4 left-1/2 -translate-x-1/2 px-1.5 py-0.5 bg-[#1E3A8A] border border-[#8AEBFF] font-pixel text-[9px] text-[#F8FAFC] pointer-events-none z-30 whitespace-nowrap"
+          >
+            ERR 404
+          </span>
+        );
+      }
       return (
         <div
           aria-hidden="true"
@@ -313,12 +371,33 @@ export function InteractivePet({
         );
       case 'star':
       case 'moon':
+      case 'finn':
         return (
           <span
             key={particleKey}
             className="pet-particle-float absolute -top-3 left-1/2 -translate-x-1/2 font-pixel text-[12px] text-primary pointer-events-none"
           >
             ★
+          </span>
+        );
+      case 'spiderman':
+        return (
+          <span
+            key={particleKey}
+            aria-hidden="true"
+            className="pet-particle-float absolute -top-10 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none"
+          >
+            <span className="w-2 h-2 bg-white border border-[#0A0E13] inline-block" />
+            <span className="w-0.5 h-8 bg-white/95 inline-block" />
+          </span>
+        );
+      case 'astrocat':
+        return (
+          <span
+            key={particleKey}
+            className="pet-particle-float absolute -top-3 left-1/2 -translate-x-1/2 font-pixel text-[12px] text-[#22D3EE] pointer-events-none"
+          >
+            ✦ ★ ✦
           </span>
         );
       default:
@@ -348,7 +427,11 @@ export function InteractivePet({
       >
         {renderParticle()}
         {activeDrink && (
-          <PixelVesselSprite key={activeDrink.key} vessel={activeDrink.vessel} />
+          <PixelVesselSprite
+            key={activeDrink.key}
+            vessel={activeDrink.vessel}
+            variant={activeDrink.variant || 'drink'}
+          />
         )}
 
         {showDust && (
@@ -368,10 +451,69 @@ export function InteractivePet({
           </div>
         )}
 
+        {specialAnim === 'finn' && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-4 top-4 z-30 w-10 h-10 finn-sword-slash-anim"
+          >
+            <svg viewBox="0 0 16 16" shapeRendering="crispEdges" className="w-10 h-10 pixel-art">
+              {/* Estela blanca/cian */}
+              <rect x="2" y="1" width="10" height="2" fill="#8AEBFF" />
+              <rect x="4" y="3" width="8" height="1" fill="#FFFFFF" />
+              {/* Hoja de espada */}
+              <rect x="6" y="4" width="2" height="8" fill="#E2E8F0" />
+              <rect x="6" y="4" width="1" height="8" fill="#FFFFFF" />
+              {/* Guarda y mango */}
+              <rect x="4" y="11" width="6" height="2" fill="#FACC15" />
+              <rect x="6" y="13" width="2" height="2" fill="#78350F" />
+            </svg>
+          </div>
+        )}
+
+        {specialAnim === 'spiderman' && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-x-0 top-24 z-40 flex justify-center spider-web-splat"
+          >
+            <svg
+              viewBox="0 0 64 64"
+              shapeRendering="crispEdges"
+              className="w-44 h-44 pixel-art drop-shadow-[0_2px_0_rgba(10,14,19,0.55)]"
+            >
+              {/* Telaraña pixelada blanca pegada en pantalla */}
+              <rect x="31" y="4" width="2" height="56" fill="#FFFFFF" />
+              <rect x="4" y="31" width="56" height="2" fill="#FFFFFF" />
+              <rect x="12" y="12" width="4" height="4" fill="#FFFFFF" />
+              <rect x="18" y="18" width="4" height="4" fill="#FFFFFF" />
+              <rect x="24" y="24" width="4" height="4" fill="#FFFFFF" />
+              <rect x="36" y="36" width="4" height="4" fill="#FFFFFF" />
+              <rect x="42" y="42" width="4" height="4" fill="#FFFFFF" />
+              <rect x="48" y="48" width="4" height="4" fill="#FFFFFF" />
+              <rect x="48" y="12" width="4" height="4" fill="#FFFFFF" />
+              <rect x="42" y="18" width="4" height="4" fill="#FFFFFF" />
+              <rect x="36" y="24" width="4" height="4" fill="#FFFFFF" />
+              <rect x="24" y="36" width="4" height="4" fill="#FFFFFF" />
+              <rect x="18" y="42" width="4" height="4" fill="#FFFFFF" />
+              <rect x="12" y="48" width="4" height="4" fill="#FFFFFF" />
+              {/* Anillo interior */}
+              <rect x="22" y="20" width="20" height="2" fill="#E0F2FE" />
+              <rect x="22" y="42" width="20" height="2" fill="#E0F2FE" />
+              <rect x="20" y="22" width="2" height="20" fill="#E0F2FE" />
+              <rect x="42" y="22" width="2" height="20" fill="#E0F2FE" />
+              {/* Anillo exterior */}
+              <rect x="14" y="10" width="36" height="2" fill="#F8FAFC" />
+              <rect x="14" y="52" width="36" height="2" fill="#F8FAFC" />
+              <rect x="10" y="14" width="2" height="36" fill="#F8FAFC" />
+              <rect x="52" y="14" width="2" height="36" fill="#F8FAFC" />
+            </svg>
+          </div>
+        )}
+
         <div className={`w-full h-full pixel-art ${animClass}`}>
           <AxoSprite
             mood={mood}
             petType={petType}
+            petVariant={petVariant}
             primaryHex={primaryHex}
             secondaryHex={secondaryHex}
             humanOutfit={humanOutfit}

@@ -165,7 +165,7 @@ export function InicioScreen({ store }) {
     moodText = extraPhrases[customPhraseIdx % extraPhrases.length];
   }
 
-  const isFloatingPet = ['moon', 'blackhole', 'star'].includes(state.petType);
+  const isFloatingPet = ['moon', 'blackhole', 'star', 'astrocat'].includes(state.petType);
   const isInWater = progressRatio >= 0.45;
   const shouldFloat = isFloatingPet || isInWater;
   const canUndo = state.todayHistoryStack.length > 0;
@@ -184,7 +184,20 @@ export function InicioScreen({ store }) {
   ];
 
   const triggerDrinkAnim = (vesselLabel) => {
-    setDrinkEvent({ key: Date.now() + Math.random(), vessel: vesselLabel || 'Vaso' });
+    const r = Math.random();
+    const bonkThreshold = vesselLabel === 'Termo' ? 0.72 : 0.88;
+    let variant = 'drink'; // ~60%
+    if (r >= bonkThreshold) {
+      variant = 'bonk'; // ~15% (más frecuente en Termo)
+      if (navigator.vibrate) navigator.vibrate([18, 35, 22]);
+    } else if (r >= 0.60) {
+      variant = 'shower'; // ~25%
+    }
+    setDrinkEvent({
+      key: Date.now() + Math.random(),
+      vessel: vesselLabel || 'Vaso',
+      variant,
+    });
   };
 
   const handleQuickAdd = (e, ml, label) => {
@@ -322,7 +335,9 @@ export function InicioScreen({ store }) {
             <div
               className="relative z-20 w-full h-32 flex items-center justify-center transition-transform duration-500 mt-2"
               style={{
-                transform: shouldFloat
+                transform: isInWater
+                  ? `translateY(${Math.round((0.45 - progressRatio) * 34)}px)`
+                  : shouldFloat
                   ? `translateY(${Math.round((0.5 - progressRatio) * 10)}px)`
                   : 'translateY(6px)',
               }}
@@ -336,6 +351,7 @@ export function InicioScreen({ store }) {
                 <InteractivePet
                   mood={isSleepTime ? 'sleep' : mood}
                   petType={state.petType}
+                  petVariant={state.petVariant || 'classic'}
                   primaryHex={state.petPrimaryColor}
                   secondaryHex={state.petSecondaryColor}
                   humanOutfit={state.humanOutfit}

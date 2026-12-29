@@ -6,12 +6,12 @@ import 'package:tomatelo/screens/axo_historial_screen.dart';
 import 'package:tomatelo/screens/axo_inicio_screen.dart';
 import 'package:tomatelo/screens/axo_perfil_screen.dart';
 import 'package:tomatelo/screens/axo_pets_screen.dart';
+import 'package:tomatelo/screens/axo_ranking_screen.dart';
 import 'package:tomatelo/screens/axo_recordatorios_screen.dart';
 import 'package:tomatelo/screens/axo_water_calc_screen.dart';
 import 'package:tomatelo/services/axo_store.dart';
 import 'package:tomatelo/theme/axo_theme.dart';
 import 'package:tomatelo/widgets/axo_common_widgets.dart';
-import 'package:tomatelo/widgets/pixel_water_bubbles.dart';
 
 enum _SettingsPage { menu, pets, waterCalc, reminders, profile }
 
@@ -70,6 +70,8 @@ class _AxoShellScreenState extends State<AxoShellScreen> {
           activeBody = AxoInicioScreen(store: widget.store);
         } else if (_tabIndex == 1) {
           activeBody = AxoHistorialScreen(store: widget.store);
+        } else if (_tabIndex == 2) {
+          activeBody = AxoRankingScreen(store: widget.store);
         } else {
           switch (_settingsPage) {
             case _SettingsPage.pets:
@@ -117,9 +119,6 @@ class _AxoShellScreenState extends State<AxoShellScreen> {
           body: SafeArea(
             child: Stack(
               children: [
-                const Positioned.fill(
-                  child: PixelWaterBubblesBackground(),
-                ),
                 Positioned.fill(
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 300),
@@ -168,6 +167,58 @@ class _AxoShellScreenState extends State<AxoShellScreen> {
                     ),
                   ),
                 ),
+                if (widget.store.newlyUnlockedPetName != null)
+                  Positioned(
+                    top: 14,
+                    left: 16,
+                    right: 16,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 380),
+                        child: GestureDetector(
+                          onTap: widget.store.dismissNewlyUnlockedPet,
+                          child: McPanel(
+                            padding: const EdgeInsets.all(12),
+                            highlightBorder: AxoColors.tertiary,
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.lock_open_rounded,
+                                  color: AxoColors.tertiary,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        '¡NUEVA MASCOTA DESBLOQUEADA!',
+                                        style: AxoColors.pixel(
+                                          size: 9.5,
+                                          color: AxoColors.tertiary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'Ya podés usar a ${widget.store.newlyUnlockedPetName} en Ajustes → Mascotas.',
+                                        style: AxoColors.jakarta(
+                                          size: 11.5,
+                                          color: AxoColors.onSurface,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

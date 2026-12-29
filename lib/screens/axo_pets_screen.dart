@@ -20,6 +20,7 @@ class AxoPetsScreen extends StatefulWidget {
 
 class _AxoPetsScreenState extends State<AxoPetsScreen> {
   late String _petType;
+  late String _petVariant;
   late TextEditingController _petNameCtrl;
   late String _primaryColor;
   late String _secondaryColor;
@@ -28,6 +29,8 @@ class _AxoPetsScreenState extends State<AxoPetsScreen> {
   late String _gender;
   late String _hairColor;
   bool _savedFeedback = false;
+  String? _lockedHintLabel;
+  String? _lockedHintText;
 
   static const _skinTones = [
     '#FFDDB5',
@@ -53,11 +56,29 @@ class _AxoPetsScreenState extends State<AxoPetsScreen> {
     '#22D3EE',
   ];
 
+  static const Map<String, List<(String, String, String?)>> _petVariants = {
+    'jake': [
+      ('classic', 'Jake', null),
+      ('cake', 'Cake', 'Racha de 20 días'),
+    ],
+    'finn': [
+      ('classic', 'Finn', null),
+      ('baby', 'Finn Bebé', 'Racha de 40 días'),
+    ],
+    'spiderman': [
+      ('classic', 'Clásico', null),
+      ('venom', 'Venom', 'Racha de 30 días'),
+      ('antivenom', 'Anti-Venom', 'Racha de 45 días'),
+      ('miles', 'Miles Morales', 'Racha de 60 días'),
+    ],
+  };
+
   @override
   void initState() {
     super.initState();
     final s = widget.store;
     _petType = s.petType;
+    _petVariant = s.petVariant;
     _petNameCtrl = TextEditingController(text: s.petName);
     _primaryColor = s.petPrimaryColor;
     _secondaryColor = s.petSecondaryColor;
@@ -82,6 +103,7 @@ class _AxoPetsScreenState extends State<AxoPetsScreen> {
   bool get _hasChanges {
     final s = widget.store;
     return _petType != s.petType ||
+        _petVariant != s.petVariant ||
         _petNameCtrl.text.trim() != s.petName.trim() ||
         _primaryColor != s.petPrimaryColor ||
         _secondaryColor != s.petSecondaryColor ||
@@ -126,6 +148,7 @@ class _AxoPetsScreenState extends State<AxoPetsScreen> {
     await widget.store.updatePet(
       type: _petType,
       name: _petNameCtrl.text.trim(),
+      variant: _petVariant,
       primaryColor: _primaryColor,
       secondaryColor: _secondaryColor,
       outfit: _outfit,
@@ -223,6 +246,7 @@ class _AxoPetsScreenState extends State<AxoPetsScreen> {
                           child: AxoPixelSprite(
                             mood: AxoMood.radiant,
                             petType: _petType,
+                            petVariant: _petVariant,
                             primaryHex: _primaryColor,
                             secondaryHex: _secondaryColor,
                             humanOutfit: _outfit,
@@ -326,63 +350,224 @@ class _AxoPetsScreenState extends State<AxoPetsScreen> {
                       itemBuilder: (context, idx) {
                         final item = kAxoPetCatalog[idx];
                         final selected = _petType == item.id;
+                        final isUnlocked = widget.store.isPetUnlocked(item.id);
                         return GestureDetector(
-                          onTap: () => setState(() {
-                            _petType = item.id;
-                            _primaryColor = item.defaultHex;
-                            _savedFeedback = false;
-                          }),
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: selected
-                                  ? AxoColors.primaryContainer
-                                      .withValues(alpha: 0.18)
-                                  : AxoColors.surfaceContainerLowest,
-                              border: Border.all(
-                                color: selected
-                                    ? AxoColors.primary
-                                    : AxoColors.outlineVariant,
-                                width: selected ? 2.5 : 1.5,
-                              ),
-                            ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                AxoPixelSprite(
-                                  mood: AxoMood.steady,
-                                  petType: item.id,
-                                  primaryHex: selected
-                                      ? _primaryColor
-                                      : item.defaultHex,
-                                  secondaryHex: _secondaryColor,
-                                  humanOutfit: _outfit,
-                                  humanSkinHex: _skinColor,
-                                  humanGender: _gender,
-                                  humanHairHex: _hairColor,
-                                  size: 34,
-                                  animate: false,
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  item.label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.center,
-                                  style: AxoColors.jakarta(
-                                    size: 10,
-                                    weight: FontWeight.w600,
-                                    color: selected
-                                        ? AxoColors.primary
-                                        : AxoColors.onSurfaceVariant,
+                          onTap: () {
+                            if (!isUnlocked) {
+                              setState(() {
+                                _lockedHintLabel = item.label;
+                                _lockedHintText = item.unlockHint ?? 'Bloqueada';
+                              });
+                              return;
+                            }
+                            setState(() {
+                              _lockedHintLabel = null;
+                              _lockedHintText = null;
+                              _petType = item.id;
+                              _petVariant = 'classic';
+                              _primaryColor = item.defaultHex;
+                              _savedFeedback = false;
+                            });
+                          },
+                          child: Stack(
+                            children: [
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(4),
+                                decoration: BoxDecoration(
+                                  color: !isUnlocked
+                                      ? AxoColors.surfaceContainerLowest
+                                          .withValues(alpha: 0.7)
+                                      : selected
+                                          ? AxoColors.primaryContainer
+                                              .withValues(alpha: 0.18)
+                                          : AxoColors.surfaceContainerLowest,
+                                  border: Border.all(
+                                    color: !isUnlocked
+                                        ? AxoColors.outlineVariant
+                                            .withValues(alpha: 0.6)
+                                        : selected
+                                            ? AxoColors.primary
+                                            : AxoColors.outlineVariant,
+                                    width: selected && isUnlocked ? 2.5 : 1.5,
                                   ),
                                 ),
-                              ],
-                            ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    ColorFiltered(
+                                      colorFilter: isUnlocked
+                                          ? const ColorFilter.mode(
+                                              Colors.transparent,
+                                              BlendMode.dst,
+                                            )
+                                          : const ColorFilter.mode(
+                                              Color(0xFF0A0E13),
+                                              BlendMode.srcATop,
+                                            ),
+                                      child: Opacity(
+                                        opacity: isUnlocked ? 1.0 : 0.45,
+                                        child: AxoPixelSprite(
+                                          mood: AxoMood.steady,
+                                          petType: item.id,
+                                          primaryHex: selected
+                                              ? _primaryColor
+                                              : item.defaultHex,
+                                          secondaryHex: _secondaryColor,
+                                          humanOutfit: _outfit,
+                                          humanSkinHex: _skinColor,
+                                          humanGender: _gender,
+                                          humanHairHex: _hairColor,
+                                          size: 34,
+                                          animate: false,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      item.label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: AxoColors.jakarta(
+                                        size: 10,
+                                        weight: FontWeight.w600,
+                                        color: !isUnlocked
+                                            ? AxoColors.onSurfaceVariant
+                                                .withValues(alpha: 0.6)
+                                            : selected
+                                                ? AxoColors.primary
+                                                : AxoColors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (!isUnlocked)
+                                Positioned(
+                                  top: 3,
+                                  right: 3,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(2),
+                                    decoration: BoxDecoration(
+                                      color: AxoColors.surfaceContainer,
+                                      border: Border.all(
+                                        color: AxoColors.outlineVariant,
+                                        width: 1,
+                                      ),
+                                    ),
+                                    child: const Icon(
+                                      Icons.lock_rounded,
+                                      size: 10,
+                                      color: AxoColors.tertiary,
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                         );
                       },
                     ),
+                    if (_lockedHintText != null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AxoColors.surfaceContainerLowest,
+                          border: Border.all(
+                            color: AxoColors.tertiary,
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.lock_rounded,
+                              size: 16,
+                              color: AxoColors.tertiary,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '$_lockedHintLabel: $_lockedHintText',
+                                style: AxoColors.jakarta(
+                                  size: 11.5,
+                                  color: AxoColors.onSurface,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (_petVariants.containsKey(_petType)) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        'Variante / Skin',
+                        style: AxoColors.jakarta(
+                          size: 12,
+                          weight: FontWeight.w600,
+                          color: AxoColors.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: _petVariants[_petType]!.map((v) {
+                          final isSel = _petVariant == v.$1;
+                          final isSkinUnlocked =
+                              widget.store.isSkinUnlocked(_petType, v.$1);
+                          return McButton(
+                            selected: isSel && isSkinUnlocked,
+                            onTap: () {
+                              if (!isSkinUnlocked) {
+                                setState(() {
+                                  _lockedHintLabel = v.$2;
+                                  _lockedHintText = v.$3 ?? 'Bloqueada';
+                                });
+                                return;
+                              }
+                              setState(() {
+                                _lockedHintLabel = null;
+                                _lockedHintText = null;
+                                _petVariant = v.$1;
+                                _savedFeedback = false;
+                              });
+                            },
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (!isSkinUnlocked) ...[
+                                  const Icon(
+                                    Icons.lock_rounded,
+                                    size: 12,
+                                    color: AxoColors.tertiary,
+                                  ),
+                                  const SizedBox(width: 4),
+                                ],
+                                Text(
+                                  v.$2,
+                                  style: AxoColors.pixel(
+                                    size: 9.5,
+                                    color: !isSkinUnlocked
+                                        ? AxoColors.onSurfaceVariant
+                                            .withValues(alpha: 0.6)
+                                        : isSel
+                                            ? AxoColors.onPrimaryContainer
+                                            : AxoColors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ],
                     const SizedBox(height: 16),
 
                     Text(

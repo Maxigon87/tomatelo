@@ -1,19 +1,19 @@
 import { useState, useEffect } from 'react';
 import { BottomNav } from './components/CommonUI';
-import { PixelWaterBubbles } from './components/PixelWaterBubbles';
 import { triggerSingleTapBubble } from './utils/pixelWaterSplash';
 import { useAxoStore } from './hooks/useAxoStore';
 import { AuthScreen } from './screens/AuthScreen';
 import { OnboardingScreen } from './screens/OnboardingScreen';
 import { InicioScreen } from './screens/InicioScreen';
 import { HistorialScreen } from './screens/HistorialScreen';
+import { RankingScreen } from './screens/RankingScreen';
 import { PerfilMetaScreen } from './screens/PerfilMetaScreen';
 import { PetsScreen } from './screens/PetsScreen';
 import { WaterCalcScreen } from './screens/WaterCalcScreen';
 import { RecordatoriosScreen } from './screens/RecordatoriosScreen';
 import { AccountProfileScreen } from './screens/AccountProfileScreen';
 
-const TAB_ORDER = { inicio: 0, historial: 1, ajustes: 2 };
+const TAB_ORDER = { inicio: 0, historial: 1, ranking: 2, ajustes: 3 };
 
 export default function App() {
   const store = useAxoStore();
@@ -25,6 +25,10 @@ export default function App() {
     setActiveTab('inicio');
     setSettingsPage('menu');
   }, [store.isAuthenticated]);
+
+  useEffect(() => {
+    store.setLeaderboardActive?.(activeTab === 'ranking');
+  }, [activeTab, store.setLeaderboardActive]);
 
   if (!store.isAuthenticated) {
     return <AuthScreen store={store} />;
@@ -68,6 +72,7 @@ export default function App() {
   const NAV_ITEMS = [
     { id: 'inicio', label: 'Inicio', icon: 'water_drop' },
     { id: 'historial', label: 'Historial', icon: 'bar_chart' },
+    { id: 'ranking', label: 'Ranking', icon: 'emoji_events' },
     { id: 'ajustes', label: 'Ajustes', icon: 'tune' },
   ];
 
@@ -79,8 +84,6 @@ export default function App() {
       }}
       className="relative min-h-screen w-full max-w-[390px] md:max-w-[920px] lg:max-w-[1040px] mx-auto flex flex-col md:flex-row md:items-start px-page-margin md:px-8 pt-6 md:pt-8 pb-28 md:pb-10 gap-gutter-xl md:gap-6 overflow-x-hidden"
     >
-      <PixelWaterBubbles />
-
       {/* Sidebar de navegación solo en PC / escritorio */}
       <aside
         aria-label="Navegación principal"
@@ -137,6 +140,7 @@ export default function App() {
       >
         {activeTab === 'inicio' && <InicioScreen store={store} />}
         {activeTab === 'historial' && <HistorialScreen store={store} />}
+        {activeTab === 'ranking' && <RankingScreen store={store} />}
         {activeTab === 'ajustes' && settingsPage === 'menu' && (
           <PerfilMetaScreen
             store={store}
@@ -164,6 +168,28 @@ export default function App() {
       <div className="md:hidden relative z-10">
         <BottomNav activeTab={activeTab} onSelect={handleSelectTab} />
       </div>
+
+      {/* Aviso breve pixel art al desbloquear una nueva mascota */}
+      {store.newlyUnlockedPet && (
+        <div
+          role="status"
+          aria-live="polite"
+          onClick={store.dismissUnlockedPet}
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-32px)] max-w-[360px] mc-panel !border-tertiary p-3 flex items-center gap-3 pixel-drop-in cursor-pointer shadow-[0_8px_24px_rgba(0,0,0,0.65)]"
+        >
+          <span className="material-symbols-outlined text-tertiary text-[22px] shrink-0" aria-hidden="true">
+            lock_open
+          </span>
+          <div className="flex flex-col min-w-0 flex-1">
+            <span className="font-pixel text-[10px] text-tertiary">
+              ¡NUEVA MASCOTA DESBLOQUEADA!
+            </span>
+            <span className="font-body text-body-sm text-on-surface truncate">
+              Ya podés usar a <strong>{store.newlyUnlockedPet}</strong> en Ajustes → Mascotas.
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

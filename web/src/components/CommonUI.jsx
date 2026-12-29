@@ -106,13 +106,14 @@ export function BottomNav({ activeTab, onSelect }) {
   const tabs = [
     { id: 'inicio', label: 'Inicio', icon: 'water_drop' },
     { id: 'historial', label: 'Historial', icon: 'bar_chart' },
+    { id: 'ranking', label: 'Ranking', icon: 'emoji_events' },
     { id: 'ajustes', label: 'Ajustes', icon: 'tune' },
   ];
 
   return (
     <nav
       aria-label="Navegación principal"
-      className="fixed bottom-3.5 left-1/2 -translate-x-1/2 w-[calc(100%-32px)] max-w-[366px] mc-hotbar p-1.5 z-40 grid grid-cols-3 gap-1.5"
+      className="fixed bottom-3.5 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-[378px] mc-hotbar p-1.5 z-40 grid grid-cols-4 gap-1"
     >
       {tabs.map((tab) => {
         const isActive = activeTab === tab.id;
@@ -122,20 +123,20 @@ export function BottomNav({ activeTab, onSelect }) {
             type="button"
             aria-current={isActive ? 'page' : undefined}
             onClick={() => onSelect(tab.id)}
-            className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 border-2 transition-colors duration-150 ${
+            className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 border-2 transition-colors duration-150 ${
               isActive
                 ? 'bg-primary-container/20 border-primary text-primary'
                 : 'bg-surface-container-low border-outline-variant text-on-surface-variant hover:text-on-surface'
             }`}
           >
             <span
-              className="material-symbols-outlined text-[19px]"
+              className="material-symbols-outlined text-[18px]"
               style={isActive ? { fontVariationSettings: "'FILL' 1" } : undefined}
               aria-hidden="true"
             >
               {tab.icon}
             </span>
-            <span className="font-pixel text-[10px]">{tab.label}</span>
+            <span className="font-pixel text-[9px] truncate max-w-full">{tab.label}</span>
           </button>
         );
       })}

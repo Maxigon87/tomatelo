@@ -52,12 +52,21 @@ class AxoStore extends ChangeNotifier {
   // Tipos: 'droplet' | 'cat' | 'dog' | 'human' | 'crocodile' | 'blackhole' | 'star' | 'moon'
   String petType = 'droplet';
   String petName = '';
+  String petVariant = 'classic';
   String petPrimaryColor = '#22D3EE';
   String petSecondaryColor = '#CEBDFF'; // Para ropa secundaria / detalles
   String humanOutfit = 'hoodie'; // 'hoodie' | 'tee' | 'armor'
   String humanSkinColor = '#FFDDB5';
   String humanGender = 'male'; // 'male' | 'female'
   String humanHairColor = '#3B2F2F';
+
+  String cheersSentDate = '';
+  List<String> cheersSentUids = [];
+  int totalCheersSent = 0;
+  List<String> unlockedPets = [];
+  List<String> unlockedSkins = [];
+  int unlockRulesVersion = 3;
+  String? newlyUnlockedPetName;
 
   bool _loaded = false;
   bool get isLoaded => _loaded;
@@ -110,6 +119,11 @@ class AxoStore extends ChangeNotifier {
     'blackhole' => 'Vórtice',
     'star' => 'Nova',
     'moon' => 'Luna',
+    'spiderman' => 'Spider-Man',
+    'jake' => 'Jake',
+    'finn' => 'Finn',
+    'astrocat' => 'Gato Cósmico',
+    'bmo' => 'BMO',
     _ => 'Axo',
   };
 
@@ -291,12 +305,19 @@ class AxoStore extends ChangeNotifier {
       'hasCompletedOnboarding': hasCompletedOnboarding,
       'petType': petType,
       'petName': petName,
+      'petVariant': petVariant,
       'petPrimaryColor': petPrimaryColor,
       'petSecondaryColor': petSecondaryColor,
       'humanOutfit': humanOutfit,
       'humanSkinColor': humanSkinColor,
       'humanGender': humanGender,
       'humanHairColor': humanHairColor,
+      'cheersSentDate': cheersSentDate,
+      'cheersSentUids': cheersSentUids,
+      'totalCheersSent': totalCheersSent,
+      'unlockedPets': unlockedPets,
+      'unlockedSkins': unlockedSkins,
+      'unlockRulesVersion': unlockRulesVersion,
     };
   }
 
@@ -364,12 +385,32 @@ class AxoStore extends ChangeNotifier {
 
     petType = (map['petType'] as String?) ?? 'droplet';
     petName = (map['petName'] as String?) ?? '';
+    petVariant = (map['petVariant'] as String?) ?? 'classic';
     petPrimaryColor = (map['petPrimaryColor'] as String?) ?? '#22D3EE';
     petSecondaryColor = (map['petSecondaryColor'] as String?) ?? '#CEBDFF';
     humanOutfit = (map['humanOutfit'] as String?) ?? 'hoodie';
     humanSkinColor = (map['humanSkinColor'] as String?) ?? '#FFDDB5';
     humanGender = (map['humanGender'] as String?) ?? 'male';
     humanHairColor = (map['humanHairColor'] as String?) ?? '#3B2F2F';
+
+    final savedCheersDate = (map['cheersSentDate'] as String?) ?? '';
+    if (savedCheersDate == todayKey) {
+      cheersSentDate = savedCheersDate;
+      cheersSentUids = ((map['cheersSentUids'] as List?) ?? [])
+          .map((e) => e.toString())
+          .toList();
+    } else {
+      cheersSentDate = '';
+      cheersSentUids = [];
+    }
+    totalCheersSent = (map['totalCheersSent'] as num?)?.toInt() ?? 0;
+    unlockedPets = ((map['unlockedPets'] as List?) ?? [])
+        .map((e) => e.toString())
+        .toList();
+    unlockedSkins = ((map['unlockedSkins'] as List?) ?? [])
+        .map((e) => e.toString())
+        .toList();
+    unlockRulesVersion = (map['unlockRulesVersion'] as num?)?.toInt() ?? 1;
   }
 
   Future<void> load({bool autoAuthenticateForTest = false}) async {
@@ -419,7 +460,98 @@ class AxoStore extends ChangeNotifier {
     todayHistoryStack = [];
   }
 
+  static const List<String> basePetIds = [
+    'droplet',
+    'cat',
+    'dog',
+    'human',
+    'crocodile',
+    'blackhole',
+    'star',
+    'moon',
+  ];
+
+  bool isPetUnlocked(String id) {
+    return basePetIds.contains(id) || unlockedPets.contains(id);
+  }
+
+  bool isSkinUnlocked(String petId, String variantId) {
+    if (variantId == 'classic') return true;
+    return unlockedSkins.contains('$petId:$variantId');
+  }
+
+  void dismissNewlyUnlockedPet() {
+    newlyUnlockedPetName = null;
+    notifyListeners();
+  }
+
+  void _evaluatePetUnlocks() {
+    if (!hasCompletedOnboarding) return;
+    final maxStreak = math.max(streakDays, bestStreakDays);
+
+    if (unlockRulesVersion < 3) {
+      unlockedPets = [
+        if (maxStreak >= 5) 'bmo',
+        if (maxStreak >= 10) 'jake',
+        if (maxStreak >= 15) 'spiderman',
+        if (maxStreak >= 20) 'finn',
+        if (maxStreak >= 30) 'astrocat',
+      ];
+      unlockRulesVersion = 3;
+      if (!isPetUnlocked(petType)) {
+        petType = 'droplet';
+        petVariant = 'classic';
+      }
+      return;
+    }
+
+    final toUnlock = <String>[];
+
+    if (maxStreak >= 5 && !unlockedPets.contains('bmo')) {
+      toUnlock.add('bmo');
+    }
+
+    if (maxStreak >= 10 && !unlockedPets.contains('jake')) {
+      toUnlock.add('jake');
+    }
+    if (maxStreak >= 15 && !unlockedPets.contains('spiderman')) {
+      toUnlock.add('spiderman');
+    }
+    if (maxStreak >= 20 && !unlockedPets.contains('finn')) {
+      toUnlock.add('finn');
+    }
+    if (maxStreak >= 30 && !unlockedPets.contains('astrocat')) {
+      toUnlock.add('astrocat');
+    }
+
+    final skinsToUnlock = <String>[];
+    if (maxStreak >= 20 && !unlockedSkins.contains('jake:cake')) {
+      skinsToUnlock.add('jake:cake');
+    }
+    if (maxStreak >= 40 && !unlockedSkins.contains('finn:baby')) {
+      skinsToUnlock.add('finn:baby');
+    }
+    if (maxStreak >= 30 && !unlockedSkins.contains('spiderman:venom')) {
+      skinsToUnlock.add('spiderman:venom');
+    }
+    if (maxStreak >= 45 && !unlockedSkins.contains('spiderman:antivenom')) {
+      skinsToUnlock.add('spiderman:antivenom');
+    }
+    if (maxStreak >= 60 && !unlockedSkins.contains('spiderman:miles')) {
+      skinsToUnlock.add('spiderman:miles');
+    }
+    if (skinsToUnlock.isNotEmpty) {
+      unlockedSkins = {...unlockedSkins, ...skinsToUnlock}.toList();
+    }
+
+    if (toUnlock.isNotEmpty) {
+      unlockedPets = {...unlockedPets, ...toUnlock}.toList();
+      newlyUnlockedPetName = defaultPetNameForType(toUnlock.first);
+    }
+  }
+
   Future<void> _persist() async {
+    _evaluatePetUnlocks();
     final prefs = await SharedPreferences.getInstance();
     final dataMap = _toMap();
     await prefs.setString(_storageKey, jsonEncode(dataMap));
@@ -438,6 +570,28 @@ class AxoStore extends ChangeNotifier {
           .doc(uid)
           .set(dataMap, SetOptions(merge: true))
           .timeout(const Duration(seconds: 4));
+
+      if (hasCompletedOnboarding && !uid.startsWith('local_')) {
+        await FirebaseFirestore.instance
+            .collection('leaderboard')
+            .doc(uid)
+            .set({
+              'displayName': userName.trim().isEmpty ? 'Jugador' : userName.trim(),
+              'petType': petType,
+              'petName': petDisplayName,
+              'petPrimaryColor': petPrimaryColor,
+              'petSecondaryColor': petSecondaryColor,
+              'humanOutfit': humanOutfit,
+              'humanSkinColor': humanSkinColor,
+              'humanGender': humanGender,
+              'humanHairColor': humanHairColor,
+              'currentStreak': streakDays,
+              'bestStreak': bestStreakDays,
+              'todayPercent': progressPercent,
+              'todayDate': todayKey,
+            }, SetOptions(merge: true))
+            .timeout(const Duration(seconds: 4));
+      }
 
       final email = accountEmail?.trim().toLowerCase();
       if (email != null && email.isNotEmpty) {
@@ -478,6 +632,28 @@ class AxoStore extends ChangeNotifier {
         // Si ya tiene datos guardados en la nube (peso/altura/meta), no volver a pedir onboarding
         if (cloudData.containsKey('weightKg') || cloudData.containsKey('hasCompletedOnboarding')) {
           hasCompletedOnboarding = true;
+        }
+        // Publicar/refrescar entrada del usuario en leaderboard/{uid}
+        if (hasCompletedOnboarding && !uid.startsWith('local_')) {
+          await FirebaseFirestore.instance
+              .collection('leaderboard')
+              .doc(uid)
+              .set({
+                'displayName': userName.trim().isEmpty ? 'Jugador' : userName.trim(),
+                'petType': petType,
+                'petName': petDisplayName,
+                'petPrimaryColor': petPrimaryColor,
+                'petSecondaryColor': petSecondaryColor,
+                'humanOutfit': humanOutfit,
+                'humanSkinColor': humanSkinColor,
+                'humanGender': humanGender,
+                'humanHairColor': humanHairColor,
+                'currentStreak': streakDays,
+                'bestStreak': bestStreakDays,
+                'todayPercent': progressPercent,
+                'todayDate': todayKey,
+              }, SetOptions(merge: true))
+              .timeout(const Duration(seconds: 3));
         }
       }
     } catch (e) {
@@ -782,6 +958,7 @@ class AxoStore extends ChangeNotifier {
   Future<void> updatePet({
     String? type,
     String? name,
+    String? variant,
     String? primaryColor,
     String? secondaryColor,
     String? outfit,
@@ -791,6 +968,7 @@ class AxoStore extends ChangeNotifier {
   }) async {
     if (type != null) petType = type;
     if (name != null) petName = name.trim();
+    if (variant != null) petVariant = variant;
     if (primaryColor != null) petPrimaryColor = primaryColor;
     if (secondaryColor != null) petSecondaryColor = secondaryColor;
     if (outfit != null) humanOutfit = outfit;
@@ -852,6 +1030,42 @@ class AxoStore extends ChangeNotifier {
     } catch (e) {
       debugPrint('Notification reschedule skipped: $e');
     }
+  }
+
+  bool hasCheeredToday(String targetUid) {
+    if (cheersSentDate != todayKey) return false;
+    return cheersSentUids.contains(targetUid);
+  }
+
+  Future<bool> sendCheer(String targetUid) async {
+    final myUid = accountUid;
+    if (targetUid.isEmpty || myUid == null || myUid.isEmpty || targetUid == myUid) {
+      return false;
+    }
+    final tk = todayKey;
+    if (cheersSentDate != tk) {
+      cheersSentDate = tk;
+      cheersSentUids = [];
+    }
+    if (cheersSentUids.contains(targetUid)) return false;
+
+    cheersSentUids.add(targetUid);
+    totalCheersSent++;
+    notifyListeners();
+    await _persist();
+
+    if (!myUid.startsWith('local_')) {
+      try {
+        await FirebaseFirestore.instance
+            .collection('leaderboard')
+            .doc(targetUid)
+            .update({'cheersCount': FieldValue.increment(1)})
+            .timeout(const Duration(seconds: 4));
+      } catch (e) {
+        debugPrint('Error sending cheer: $e');
+      }
+    }
+    return true;
   }
 
   String computeNextReminderTime() {

@@ -1,9 +1,9 @@
-const BUBBLES = Array.from({ length: 14 }, (_, i) => ({
+const BUBBLES = Array.from({ length: 8 }, (_, i) => ({
   id: i,
-  left: `${(i * 6.8 + 4) % 92}%`,
-  size: 10 + (i % 5) * 2, // 10px - 18px
-  delay: `${(i * 0.75) % 7}s`,
-  duration: `${8 + (i % 4) * 1.6}s`,
+  left: `${(i * 11.5 + 6) % 90}%`,
+  size: 10 + (i % 4) * 2, // 10px - 16px
+  delay: `${(i * 0.9) % 6.5}s`,
+  duration: `${8.5 + (i % 3) * 1.8}s`,
   pops: i % 2 === 0,
 }));
 

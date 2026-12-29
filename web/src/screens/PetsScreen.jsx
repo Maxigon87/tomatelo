@@ -4,6 +4,7 @@ import { hasLocalPushSubscription, syncReminderSettingsToFirestore } from '../ut
 import {
   AxoSprite,
   PET_CATALOG,
+  PET_VARIANTS,
   PET_COLOR_PALETTE,
   HUMAN_SKIN_PALETTE,
 } from '../components/AxoSprite';
@@ -25,9 +26,10 @@ const HAIR_COLORS = [
 ];
 
 export function PetsScreen({ store, onBack }) {
-  const { state, updateField } = store;
+  const { state, updateField, unlockedPetsSet, unlockedSkinsSet } = store;
 
   const [draftType, setDraftType] = useState(state.petType);
+  const [draftVariant, setDraftVariant] = useState(state.petVariant || 'classic');
   const [draftName, setDraftName] = useState(state.petName || '');
   const [draftPrimary, setDraftPrimary] = useState(state.petPrimaryColor);
   const [draftSecondary, setDraftSecondary] = useState(state.petSecondaryColor);
@@ -36,10 +38,12 @@ export function PetsScreen({ store, onBack }) {
   const [draftGender, setDraftGender] = useState(state.humanGender || 'male');
   const [draftHair, setDraftHair] = useState(state.humanHairColor || '#3B2F2F');
   const [savedMsg, setSavedMsg] = useState(false);
+  const [lockedHint, setLockedHint] = useState(null);
   const [showUnsavedModal, setShowUnsavedModal] = useState(false);
 
   const hasChanges =
     draftType !== state.petType ||
+    draftVariant !== (state.petVariant || 'classic') ||
     draftName.trim() !== (state.petName || '').trim() ||
     draftPrimary !== state.petPrimaryColor ||
     draftSecondary !== state.petSecondaryColor ||
@@ -68,6 +72,7 @@ export function PetsScreen({ store, onBack }) {
     const nextPetName = cleanName || defaultNameForDraft;
     updateField({
       petType: draftType,
+      petVariant: draftVariant,
       petName: cleanName,
       petPrimaryColor: draftPrimary,
       petSecondaryColor: draftSecondary,
@@ -126,6 +131,7 @@ export function PetsScreen({ store, onBack }) {
               <AxoSprite
                 mood="radiant"
                 petType={draftType}
+                petVariant={draftVariant}
                 primaryHex={draftPrimary}
                 secondaryHex={draftSecondary}
                 humanOutfit={draftOutfit}
@@ -175,22 +181,31 @@ export function PetsScreen({ store, onBack }) {
           <div className="grid grid-cols-4 gap-2">
             {PET_CATALOG.map((item) => {
               const selected = draftType === item.id;
+              const isUnlocked = !unlockedPetsSet || unlockedPetsSet.has(item.id);
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => {
+                    if (!isUnlocked) {
+                      setLockedHint({ label: item.label, hint: item.unlockHint });
+                      return;
+                    }
+                    setLockedHint(null);
                     setDraftType(item.id);
+                    setDraftVariant('classic');
                     setDraftPrimary(item.defaultHex);
                     setSavedMsg(false);
                   }}
-                  className={`flex flex-col items-center justify-center gap-1 p-1.5 border-2 transition-colors ${
-                    selected
+                  className={`relative flex flex-col items-center justify-center gap-1 p-1.5 border-2 transition-colors ${
+                    !isUnlocked
+                      ? 'bg-surface-container-lowest/70 border-outline-variant/60 opacity-80'
+                      : selected
                       ? 'bg-primary-container/18 border-primary'
                       : 'bg-surface-container-lowest border-outline-variant hover:border-outline'
                   }`}
                 >
-                  <div className="w-9 h-9">
+                  <div className={`w-9 h-9 ${!isUnlocked ? 'brightness-0 opacity-45' : ''}`}>
                     <AxoSprite
                       mood="steady"
                       petType={item.id}
@@ -203,9 +218,23 @@ export function PetsScreen({ store, onBack }) {
                       animate={false}
                     />
                   </div>
+                  {!isUnlocked && (
+                    <span
+                      aria-label="Bloqueada"
+                      className="absolute top-1 right-1 inline-flex items-center justify-center w-4 h-4 bg-surface-container border border-outline-variant text-tertiary"
+                    >
+                      <span className="material-symbols-outlined text-[11px]" aria-hidden="true">
+                        lock
+                      </span>
+                    </span>
+                  )}
                   <span
                     className={`font-body text-[10px] font-semibold truncate w-full text-center ${
-                      selected ? 'text-primary' : 'text-on-surface-variant'
+                      !isUnlocked
+                        ? 'text-on-surface-variant/70'
+                        : selected
+                        ? 'text-primary'
+                        : 'text-on-surface-variant'
                     }`}
                   >
                     {item.label}
@@ -214,6 +243,63 @@ export function PetsScreen({ store, onBack }) {
               );
             })}
           </div>
+
+          {lockedHint && (
+            <div className="p-2.5 bg-surface-container-lowest border-2 border-tertiary/70 flex items-center gap-2">
+              <span className="material-symbols-outlined text-[16px] text-tertiary shrink-0" aria-hidden="true">
+                lock
+              </span>
+              <p className="font-body text-[11px] text-on-surface">
+                <strong className="font-pixel text-[10px] text-tertiary">{lockedHint.label}:</strong>{' '}
+                {lockedHint.hint}
+              </p>
+            </div>
+          )}
+
+          {PET_VARIANTS[draftType] && (
+            <div className="flex flex-col gap-2">
+              <span className="font-body text-body-sm font-semibold text-on-surface-variant">
+                Variante / Skin
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {PET_VARIANTS[draftType].map((v) => {
+                  const isSel = draftVariant === v.id;
+                  const skinKey = `${draftType}:${v.id}`;
+                  const isSkinUnlocked =
+                    v.id === 'classic' || !unlockedSkinsSet || unlockedSkinsSet.has(skinKey);
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => {
+                        if (!isSkinUnlocked) {
+                          setLockedHint({ label: v.label, hint: v.unlockHint });
+                          return;
+                        }
+                        setLockedHint(null);
+                        setDraftVariant(v.id);
+                        setSavedMsg(false);
+                      }}
+                      className={`mc-btn inline-flex items-center gap-1 px-3 py-1.5 font-pixel text-[9.5px] ${
+                        !isSkinUnlocked
+                          ? 'opacity-65 text-on-surface-variant'
+                          : isSel
+                          ? 'mc-btn-primary'
+                          : 'text-on-surface-variant'
+                      }`}
+                    >
+                      {!isSkinUnlocked && (
+                        <span className="material-symbols-outlined text-[12px] text-tertiary" aria-hidden="true">
+                          lock
+                        </span>
+                      )}
+                      <span>{v.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div className="flex flex-col gap-2">
             <span className="font-body text-body-sm font-semibold text-on-surface-variant">
@@ -271,7 +357,52 @@ export function PetsScreen({ store, onBack }) {
 
           {draftType === 'human' && (
             <>
-              <div className="flex flex-col gap-2">
+              {PET_VARIANTS[draftType] && (
+            <div className="flex flex-col gap-2">
+              <span className="font-body text-body-sm font-semibold text-on-surface-variant">
+                Variante / Skin
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {PET_VARIANTS[draftType].map((v) => {
+                  const isSel = draftVariant === v.id;
+                  const skinKey = `${draftType}:${v.id}`;
+                  const isSkinUnlocked =
+                    v.id === 'classic' || !unlockedSkinsSet || unlockedSkinsSet.has(skinKey);
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => {
+                        if (!isSkinUnlocked) {
+                          setLockedHint({ label: v.label, hint: v.unlockHint });
+                          return;
+                        }
+                        setLockedHint(null);
+                        setDraftVariant(v.id);
+                        setSavedMsg(false);
+                      }}
+                      className={`mc-btn inline-flex items-center gap-1 px-3 py-1.5 font-pixel text-[9.5px] ${
+                        !isSkinUnlocked
+                          ? 'opacity-65 text-on-surface-variant'
+                          : isSel
+                          ? 'mc-btn-primary'
+                          : 'text-on-surface-variant'
+                      }`}
+                    >
+                      {!isSkinUnlocked && (
+                        <span className="material-symbols-outlined text-[12px] text-tertiary" aria-hidden="true">
+                          lock
+                        </span>
+                      )}
+                      <span>{v.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-col gap-2">
                 <span className="font-body text-body-sm font-semibold text-on-surface-variant">
                   Género
                 </span>
@@ -328,7 +459,52 @@ export function PetsScreen({ store, onBack }) {
                 </div>
               )}
 
-              <div className="flex flex-col gap-2">
+              {PET_VARIANTS[draftType] && (
+            <div className="flex flex-col gap-2">
+              <span className="font-body text-body-sm font-semibold text-on-surface-variant">
+                Variante / Skin
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {PET_VARIANTS[draftType].map((v) => {
+                  const isSel = draftVariant === v.id;
+                  const skinKey = `${draftType}:${v.id}`;
+                  const isSkinUnlocked =
+                    v.id === 'classic' || !unlockedSkinsSet || unlockedSkinsSet.has(skinKey);
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => {
+                        if (!isSkinUnlocked) {
+                          setLockedHint({ label: v.label, hint: v.unlockHint });
+                          return;
+                        }
+                        setLockedHint(null);
+                        setDraftVariant(v.id);
+                        setSavedMsg(false);
+                      }}
+                      className={`mc-btn inline-flex items-center gap-1 px-3 py-1.5 font-pixel text-[9.5px] ${
+                        !isSkinUnlocked
+                          ? 'opacity-65 text-on-surface-variant'
+                          : isSel
+                          ? 'mc-btn-primary'
+                          : 'text-on-surface-variant'
+                      }`}
+                    >
+                      {!isSkinUnlocked && (
+                        <span className="material-symbols-outlined text-[12px] text-tertiary" aria-hidden="true">
+                          lock
+                        </span>
+                      )}
+                      <span>{v.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-col gap-2">
                 <span className="font-body text-body-sm font-semibold text-on-surface-variant">
                   Estilo de ropa
                 </span>
@@ -354,7 +530,52 @@ export function PetsScreen({ store, onBack }) {
                 </div>
               </div>
 
-              <div className="flex flex-col gap-2">
+              {PET_VARIANTS[draftType] && (
+            <div className="flex flex-col gap-2">
+              <span className="font-body text-body-sm font-semibold text-on-surface-variant">
+                Variante / Skin
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {PET_VARIANTS[draftType].map((v) => {
+                  const isSel = draftVariant === v.id;
+                  const skinKey = `${draftType}:${v.id}`;
+                  const isSkinUnlocked =
+                    v.id === 'classic' || !unlockedSkinsSet || unlockedSkinsSet.has(skinKey);
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => {
+                        if (!isSkinUnlocked) {
+                          setLockedHint({ label: v.label, hint: v.unlockHint });
+                          return;
+                        }
+                        setLockedHint(null);
+                        setDraftVariant(v.id);
+                        setSavedMsg(false);
+                      }}
+                      className={`mc-btn inline-flex items-center gap-1 px-3 py-1.5 font-pixel text-[9.5px] ${
+                        !isSkinUnlocked
+                          ? 'opacity-65 text-on-surface-variant'
+                          : isSel
+                          ? 'mc-btn-primary'
+                          : 'text-on-surface-variant'
+                      }`}
+                    >
+                      {!isSkinUnlocked && (
+                        <span className="material-symbols-outlined text-[12px] text-tertiary" aria-hidden="true">
+                          lock
+                        </span>
+                      )}
+                      <span>{v.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-col gap-2">
                 <span className="font-body text-body-sm font-semibold text-on-surface-variant">
                   Tono de piel
                 </span>

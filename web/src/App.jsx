@@ -165,27 +165,27 @@ export default function App() {
       </div>
 
       {/* Barra inferior solo en móvil */}
-      <div className="md:hidden relative z-10">
+      <div className="md:hidden relative z-[60]">
         <BottomNav activeTab={activeTab} onSelect={handleSelectTab} />
       </div>
 
-      {/* Aviso breve pixel art al desbloquear una nueva mascota */}
-      {store.newlyUnlockedPet && (
+      {/* Cartel flotante de noticias / logros */}
+      {store.newsBanner && (
         <div
           role="status"
           aria-live="polite"
-          onClick={store.dismissUnlockedPet}
+          onClick={store.dismissNewsBanner}
           className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-32px)] max-w-[360px] mc-panel !border-tertiary p-3 flex items-center gap-3 pixel-drop-in cursor-pointer shadow-[0_8px_24px_rgba(0,0,0,0.65)]"
         >
           <span className="material-symbols-outlined text-tertiary text-[22px] shrink-0" aria-hidden="true">
-            lock_open
+            {store.newsBanner.icon || 'campaign'}
           </span>
           <div className="flex flex-col min-w-0 flex-1">
             <span className="font-pixel text-[10px] text-tertiary">
-              ¡NUEVA MASCOTA DESBLOQUEADA!
+              {store.newsBanner.title}
             </span>
             <span className="font-body text-body-sm text-on-surface truncate">
-              Ya podés usar a <strong>{store.newlyUnlockedPet}</strong> en Ajustes → Mascotas.
+              {store.newsBanner.message}
             </span>
           </div>
         </div>

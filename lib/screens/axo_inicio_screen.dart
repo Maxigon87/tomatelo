@@ -234,7 +234,7 @@ class _AxoInicioScreenState extends State<AxoInicioScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Escudos de agua: ${store.streakLives} / 3 🛡️',
+                                  'Escudos de agua: ${store.streakLives} / 5 🛡️',
                                   style: AxoColors.mono(
                                     size: 13,
                                     color: AxoColors.primary,

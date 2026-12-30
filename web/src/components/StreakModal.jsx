@@ -87,7 +87,7 @@ export function StreakModal({ open, onClose, store }) {
               Escudos de agua
             </span>
             <span className="inline-flex items-center gap-1.5 font-mono text-mono-sm text-primary tabular-nums">
-              {streakLives} / 3
+              {streakLives} / 5
               <svg
                 viewBox="0 0 16 16"
                 shapeRendering="crispEdges"

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
@@ -470,7 +470,7 @@ export function useAxoStore() {
     return Math.max(best, streakDays, Number(state.bestStreak) || 0);
   }, [state.dailyIntakeByDate, state.bestStreak, baseGoalMl, effectiveGoalMl, todayKey, streakDays]);
 
-  // Recompensa automática: +1 escudo cada 7 días seguidos de racha (máx. 3)
+  // Recompensa automática: +1 escudo cada 7 días seguidos de racha (máx. 5)
   useEffect(() => {
     if (!accountUid || cloudSyncedUid !== accountUid) return;
     const currentMilestone = Math.floor(streakDays / 7);
@@ -478,11 +478,48 @@ export function useAxoStore() {
     if (currentMilestone > lastMilestone && streakDays >= 7) {
       setState((prev) => ({
         ...prev,
-        streakLives: Math.min(3, (Number(prev.streakLives) ?? 2) + 1),
+        streakLives: Math.min(5, (Number(prev.streakLives) ?? 2) + 1),
         lastLifeRewardStreak: streakDays,
       }));
     }
   }, [streakDays, state.lastLifeRewardStreak, accountUid, cloudSyncedUid]);
+
+  // Consumo automático de escudos si se perdió algún día reciente y alcanza para salvar la racha
+  useEffect(() => {
+    if (!accountUid || cloudSyncedUid !== accountUid) return;
+    const lives = Number(state.streakLives) || 0;
+    if (lives <= 0) return;
+
+    const now = new Date();
+    const cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    cursor.setDate(cursor.getDate() - 1); // empezar desde ayer
+
+    const savedSet = new Set(Array.isArray(state.savedDates) ? state.savedDates : []);
+    const target = Math.round(baseGoalMl * 0.8);
+    const missed = [];
+
+    for (let i = 0; i < lives + 1; i++) {
+      const k = formatDateKey(cursor);
+      const val = state.dailyIntakeByDate[k] || 0;
+      if (val >= target || savedSet.has(k)) {
+        // Encontramos un día cubierto antes de la brecha
+        if (missed.length > 0 && missed.length <= lives) {
+          setState((prev) => {
+            const prevSaved = Array.isArray(prev.savedDates) ? prev.savedDates : [];
+            const nextSaved = Array.from(new Set([...prevSaved, ...missed]));
+            return {
+              ...prev,
+              savedDates: nextSaved,
+              streakLives: Math.max(0, (Number(prev.streakLives) || 0) - missed.length),
+            };
+          });
+        }
+        break;
+      }
+      missed.push(k);
+      cursor.setDate(cursor.getDate() - 1);
+    }
+  }, [accountUid, cloudSyncedUid, todayKey, state.streakLives, state.dailyIntakeByDate, state.savedDates, baseGoalMl]);
 
   const nextReminderTime = useMemo(() => {
     if (!state.remindersEnabled) return '--:--';
@@ -734,7 +771,7 @@ export function useAxoStore() {
       return undefined;
     }
     setLeaderboardLoading(true);
-    const q = query(collection(db, 'leaderboard'), orderBy('currentStreak', 'desc'), limit(100));
+    const q = query(collection(db, 'leaderboard'), orderBy('bestStreak', 'desc'), limit(100));
     const unsub = onSnapshot(
       q,
       (snap) => {
@@ -762,9 +799,9 @@ export function useAxoStore() {
         });
 
         items.sort((a, b) => {
+          if (b.bestStreak !== a.bestStreak) return b.bestStreak - a.bestStreak;
           if (b.currentStreak !== a.currentStreak) return b.currentStreak - a.currentStreak;
           if (b.todayPercent !== a.todayPercent) return b.todayPercent - a.todayPercent;
-          if (b.bestStreak !== a.bestStreak) return b.bestStreak - a.bestStreak;
           return a.displayName.localeCompare(b.displayName);
         });
 
@@ -824,7 +861,10 @@ export function useAxoStore() {
     [accountUid, state.cheersSentDate, state.cheersSentUids]
   );
 
-  const [newlyUnlockedPet, setNewlyUnlockedPet] = useState(null);
+  const [newsBanner, setNewsBanner] = useState(null);
+  const lastAnnouncedStreakRef = useRef(0);
+  const lastAnnouncedTierRef = useRef('');
+  const announcedTodayStreakRef = useRef('');
 
   const unlockedPetsSet = useMemo(() => {
     const base = [
@@ -911,8 +951,12 @@ export function useAxoStore() {
       if (toUnlock.length > 0) {
         const firstId = toUnlock[0];
         const found = PET_CATALOG.find((p) => p.id === firstId);
-        setNewlyUnlockedPet(found ? found.name : firstId);
-        const t = setTimeout(() => setNewlyUnlockedPet(null), 4200);
+        setNewsBanner({
+          title: '¡NUEVA MASCOTA DESBLOQUEADA!',
+          message: `Ya podés usar a ${found ? found.name : firstId} en Ajustes → Mascotas.`,
+          icon: 'lock_open',
+        });
+        const t = setTimeout(() => setNewsBanner(null), 5000);
         return () => clearTimeout(t);
       }
     }
@@ -927,6 +971,35 @@ export function useAxoStore() {
     bestStreakDays,
   ]);
 
+  // Noticias de logros: racha del día cumplida (80%+) y niveles Bronce (10), Plata (20), Oro (30)
+  useEffect(() => {
+    if (!accountUid || cloudSyncedUid !== accountUid) return;
+    const tier =
+      streakDays >= 30 ? 'Oro' : streakDays >= 20 ? 'Plata' : streakDays >= 10 ? 'Bronce' : '';
+    if (tier && tier !== lastAnnouncedTierRef.current && streakDays > lastAnnouncedStreakRef.current) {
+      lastAnnouncedTierRef.current = tier;
+      lastAnnouncedStreakRef.current = streakDays;
+      setNewsBanner({
+        title: `¡LOGRO: RACHA ${tier.toUpperCase()}!`,
+        message: `Alcanzaste ${streakDays} días seguidos de hidratación.`,
+        icon: 'workspace_premium',
+      });
+      const t = setTimeout(() => setNewsBanner(null), 5000);
+      return () => clearTimeout(t);
+    }
+    if (progressPercent >= 80 && announcedTodayStreakRef.current !== todayKey && streakDays > 0) {
+      announcedTodayStreakRef.current = todayKey;
+      setNewsBanner({
+        title: '¡RACHA DEL DÍA CUMPLIDA!',
+        message: `Llegaste al ${progressPercent}% hoy. ¡Llevás ${streakDays} ${streakDays === 1 ? 'día' : 'días'}!`,
+        icon: 'local_fire_department',
+      });
+      const t = setTimeout(() => setNewsBanner(null), 5000);
+      return () => clearTimeout(t);
+    }
+    lastAnnouncedStreakRef.current = streakDays;
+  }, [accountUid, cloudSyncedUid, streakDays, progressPercent, todayKey]);
+
   return {
     isAuthenticated: Boolean(accountEmail),
     cloudLoading,
@@ -939,8 +1012,8 @@ export function useAxoStore() {
     sendCheer,
     unlockedPetsSet,
     unlockedSkinsSet,
-    newlyUnlockedPet,
-    dismissUnlockedPet: () => setNewlyUnlockedPet(null),
+    newsBanner,
+    dismissNewsBanner: () => setNewsBanner(null),
     signInOrRegister,
     recoverPassword,
     changePassword,
@@ -958,7 +1031,7 @@ export function useAxoStore() {
     progressPercent,
     streakDays,
     bestStreakDays,
-    streakLives: Math.min(3, Math.max(0, Number(state.streakLives ?? 2))),
+    streakLives: Math.min(5, Math.max(0, Number(state.streakLives ?? 2))),
     savedDates: Array.isArray(state.savedDates) ? state.savedDates : [],
     nextReminderTime,
     addWater,

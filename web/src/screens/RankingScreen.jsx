@@ -114,9 +114,9 @@ export function RankingScreen({ store }) {
     }
 
     list.sort((a, b) => {
+      if (b.bestStreak !== a.bestStreak) return b.bestStreak - a.bestStreak;
       if (b.currentStreak !== a.currentStreak) return b.currentStreak - a.currentStreak;
       if (b.todayPercent !== a.todayPercent) return b.todayPercent - a.todayPercent;
-      if (b.bestStreak !== a.bestStreak) return b.bestStreak - a.bestStreak;
       return (a.displayName || '').localeCompare(b.displayName || '');
     });
 
@@ -200,7 +200,7 @@ export function RankingScreen({ store }) {
       );
     }
 
-    const pillStyle = getStreakPillStyle(user.currentStreak);
+    const pillStyle = getStreakPillStyle(user.bestStreak);
 
     return (
       <div className="flex flex-col items-center justify-end gap-1 min-w-0">
@@ -233,9 +233,10 @@ export function RankingScreen({ store }) {
 
         <span
           style={pillStyle}
+          title={`Racha actual: ${user.currentStreak} días`}
           className="inline-flex items-center gap-0.5 px-1.5 py-0.5 border font-pixel text-[9px] tabular-nums"
         >
-          🔥 {user.currentStreak}d
+          🔥 {user.bestStreak}d
         </span>
 
         <div
@@ -255,7 +256,7 @@ export function RankingScreen({ store }) {
   };
 
   const renderUserRow = (user, isStickyFooter = false) => {
-    const pillStyle = getStreakPillStyle(user.currentStreak);
+    const pillStyle = getStreakPillStyle(user.bestStreak);
     const hasCheered = cheeredTodaySet.has(user.uid);
     const isFlashing = justCheeredUid === user.uid;
 
@@ -320,14 +321,14 @@ export function RankingScreen({ store }) {
           </div>
         </div>
 
-        {/* Badge de racha (Normal / Bronce 10+ / Plata 20+ / Oro 30+) */}
+        {/* Badge de racha máxima (Normal / Bronce 10+ / Plata 20+ / Oro 30+) */}
         <span
           style={pillStyle}
-          title={`Mejor racha: ${user.bestStreak} días`}
+          title={`Racha actual: ${user.currentStreak} días`}
           className="inline-flex items-center gap-1 px-2 py-1 border-2 font-pixel text-[10px] tabular-nums shrink-0"
         >
           <span>🔥</span>
-          <span>{user.currentStreak}d</span>
+          <span>{user.bestStreak}d</span>
         </span>
 
         {/* Botón ¡Salud! 💧 (o contador propio si es "Tú") */}

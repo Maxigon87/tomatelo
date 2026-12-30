@@ -1,3 +1,4 @@
 {
-    "cmake.sourceDirectory": "D:/Github/tomatelo/windows"
+    "cmake.sourceDirectory": "D:/Github/tomatelo/windows",
+    "java.import.gradle.wrapper.enabled": true
 }

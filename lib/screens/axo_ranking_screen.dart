@@ -118,7 +118,7 @@ class _AxoRankingScreenState extends State<AxoRankingScreen> {
     try {
       _sub = FirebaseFirestore.instance
           .collection('leaderboard')
-          .orderBy('currentStreak', descending: true)
+          .orderBy('bestStreak', descending: true)
           .limit(100)
           .snapshots()
           .listen(
@@ -204,14 +204,14 @@ class _AxoRankingScreenState extends State<AxoRankingScreen> {
     }
 
     list.sort((a, b) {
+      if (b.bestStreak != a.bestStreak) {
+        return b.bestStreak.compareTo(a.bestStreak);
+      }
       if (b.currentStreak != a.currentStreak) {
         return b.currentStreak.compareTo(a.currentStreak);
       }
       if (b.todayPercent != a.todayPercent) {
         return b.todayPercent.compareTo(a.todayPercent);
-      }
-      if (b.bestStreak != a.bestStreak) {
-        return b.bestStreak.compareTo(a.bestStreak);
       }
       return a.displayName.compareTo(b.displayName);
     });
@@ -542,7 +542,7 @@ class _AxoRankingScreenState extends State<AxoRankingScreen> {
       );
     }
 
-    final pill = _streakColors(user.currentStreak);
+    final pill = _streakColors(user.bestStreak);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -598,7 +598,7 @@ class _AxoRankingScreenState extends State<AxoRankingScreen> {
             border: Border.all(color: pill.$3, width: 1.5),
           ),
           child: Text(
-            '🔥 ${user.currentStreak}d',
+            '🔥 ${user.bestStreak}d',
             style: AxoColors.pixel(size: 8.5, color: pill.$2),
           ),
         ),
@@ -630,7 +630,7 @@ class _AxoRankingScreenState extends State<AxoRankingScreen> {
   }
 
   Widget _buildUserRow(LeaderboardEntry user) {
-    final pill = _streakColors(user.currentStreak);
+    final pill = _streakColors(user.bestStreak);
     final hasCheered = widget.store.hasCheeredToday(user.uid);
     final isFlashing = _flashingCheerUid == user.uid;
 
@@ -761,7 +761,7 @@ class _AxoRankingScreenState extends State<AxoRankingScreen> {
               border: Border.all(color: pill.$3, width: 1.5),
             ),
             child: Text(
-              '🔥 ${user.currentStreak}d',
+              '🔥 ${user.bestStreak}d',
               style: AxoColors.pixel(size: 9.5, color: pill.$2),
             ),
           ),

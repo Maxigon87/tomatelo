@@ -75,8 +75,8 @@ class _InteractivePetState extends State<InteractivePet>
       _activeVariant = widget.drinkVariant;
       _drinkCtrl.duration = Duration(
         milliseconds: _activeVariant == 'bonk'
-            ? 1550
-            : (_activeVariant == 'shower' ? 1020 : 900),
+            ? 2550
+            : (_activeVariant == 'shower' ? 2050 : 1800),
       );
       _drinkCtrl.forward(from: 0);
     }

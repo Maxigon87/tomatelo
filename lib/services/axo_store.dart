@@ -66,7 +66,11 @@ class AxoStore extends ChangeNotifier {
   List<String> unlockedPets = [];
   List<String> unlockedSkins = [];
   int unlockRulesVersion = 3;
-  String? newlyUnlockedPetName;
+  String? newsBannerTitle;
+  String? newsBannerMessage;
+  String newsBannerIcon = 'campaign';
+  String _lastAnnouncedTier = '';
+  String _announcedTodayStreakKey = '';
 
   bool _loaded = false;
   bool get isLoaded => _loaded;
@@ -223,6 +227,7 @@ class AxoStore extends ChangeNotifier {
   int get streakDays {
     final now = DateTime.now();
     final goal = baseGoalMl;
+    final savedSet = savedDates.toSet();
     int count = 0;
     DateTime cursor = DateTime(now.year, now.month, now.day);
     if ((dailyIntakeByDate[dateKey(cursor)] ?? 0) >= (effectiveGoalMl * 0.8).round()) {
@@ -230,8 +235,9 @@ class AxoStore extends ChangeNotifier {
     }
     cursor = cursor.subtract(const Duration(days: 1));
     while (true) {
-      final val = dailyIntakeByDate[dateKey(cursor)] ?? 0;
-      if (val >= (goal * 0.8).round()) {
+      final k = dateKey(cursor);
+      final val = dailyIntakeByDate[k] ?? 0;
+      if (val >= (goal * 0.8).round() || savedSet.contains(k)) {
         count++;
         cursor = cursor.subtract(const Duration(days: 1));
       } else {
@@ -239,6 +245,30 @@ class AxoStore extends ChangeNotifier {
       }
     }
     return count;
+  }
+
+  void _consumeLivesForMissedDays() {
+    if (streakLives <= 0) return;
+    final now = DateTime.now();
+    DateTime cursor = DateTime(now.year, now.month, now.day)
+        .subtract(const Duration(days: 1));
+    final savedSet = savedDates.toSet();
+    final target = (baseGoalMl * 0.8).round();
+    final missed = <String>[];
+
+    for (int i = 0; i < streakLives + 1; i++) {
+      final k = dateKey(cursor);
+      final val = dailyIntakeByDate[k] ?? 0;
+      if (val >= target || savedSet.contains(k)) {
+        if (missed.isNotEmpty && missed.length <= streakLives) {
+          savedDates = {...savedDates, ...missed}.toList();
+          streakLives = (streakLives - missed.length).clamp(0, 5);
+        }
+        break;
+      }
+      missed.add(k);
+      cursor = cursor.subtract(const Duration(days: 1));
+    }
   }
 
   int get bestStreakDays {
@@ -365,10 +395,11 @@ class AxoStore extends ChangeNotifier {
     dailyIntakeByDate = rawMap.map(
       (k, v) => MapEntry(k.toString(), (v as num).toInt()),
     );
-    streakLives = ((map['streakLives'] as num?)?.toInt() ?? 2).clamp(0, 3);
+    streakLives = ((map['streakLives'] as num?)?.toInt() ?? 2).clamp(0, 5);
     savedDates = ((map['savedDates'] as List?) ?? [])
         .map((e) => e.toString())
         .toList();
+    _consumeLivesForMissedDays();
     bestStreak = (map['bestStreak'] as num?)?.toInt() ?? 0;
 
     remindersEnabled = (map['remindersEnabled'] as bool?) ?? true;
@@ -480,9 +511,47 @@ class AxoStore extends ChangeNotifier {
     return unlockedSkins.contains('$petId:$variantId');
   }
 
-  void dismissNewlyUnlockedPet() {
-    newlyUnlockedPetName = null;
+  void dismissNewsBanner() {
+    newsBannerTitle = null;
+    newsBannerMessage = null;
     notifyListeners();
+  }
+
+  void _showNewsBanner(String title, String message, String icon) {
+    newsBannerTitle = title;
+    newsBannerMessage = message;
+    newsBannerIcon = icon;
+  }
+
+  void _evaluateNewsMilestones() {
+    if (!hasCompletedOnboarding) return;
+    final s = streakDays;
+    final tier = s >= 30
+        ? 'Oro'
+        : s >= 20
+            ? 'Plata'
+            : s >= 10
+                ? 'Bronce'
+                : '';
+    if (tier.isNotEmpty && tier != _lastAnnouncedTier) {
+      _lastAnnouncedTier = tier;
+      _showNewsBanner(
+        '¡LOGRO: RACHA ${tier.toUpperCase()}!',
+        'Alcanzaste $s días seguidos de hidratación.',
+        'workspace_premium',
+      );
+      return;
+    }
+    if (progressPercent >= 80 &&
+        _announcedTodayStreakKey != todayKey &&
+        s > 0) {
+      _announcedTodayStreakKey = todayKey;
+      _showNewsBanner(
+        '¡RACHA DEL DÍA CUMPLIDA!',
+        'Llegaste al $progressPercent% hoy. ¡Llevás $s ${s == 1 ? 'día' : 'días'}!',
+        'local_fire_department',
+      );
+    }
   }
 
   void _evaluatePetUnlocks() {
@@ -546,8 +615,13 @@ class AxoStore extends ChangeNotifier {
 
     if (toUnlock.isNotEmpty) {
       unlockedPets = {...unlockedPets, ...toUnlock}.toList();
-      newlyUnlockedPetName = defaultPetNameForType(toUnlock.first);
+      _showNewsBanner(
+        '¡NUEVA MASCOTA DESBLOQUEADA!',
+        'Ya podés usar a ${defaultPetNameForType(toUnlock.first)} en Ajustes → Mascotas.',
+        'lock_open',
+      );
     }
+    _evaluateNewsMilestones();
   }
 
   Future<void> _persist() async {

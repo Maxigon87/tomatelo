@@ -167,7 +167,7 @@ class _AxoShellScreenState extends State<AxoShellScreen> {
                     ),
                   ),
                 ),
-                if (widget.store.newlyUnlockedPetName != null)
+                if (widget.store.newsBannerTitle != null)
                   Positioned(
                     top: 14,
                     left: 16,
@@ -176,14 +176,20 @@ class _AxoShellScreenState extends State<AxoShellScreen> {
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 380),
                         child: GestureDetector(
-                          onTap: widget.store.dismissNewlyUnlockedPet,
+                          onTap: widget.store.dismissNewsBanner,
                           child: McPanel(
                             padding: const EdgeInsets.all(12),
                             highlightBorder: AxoColors.tertiary,
                             child: Row(
                               children: [
-                                const Icon(
-                                  Icons.lock_open_rounded,
+                                Icon(
+                                  widget.store.newsBannerIcon == 'workspace_premium'
+                                      ? Icons.workspace_premium_rounded
+                                      : widget.store.newsBannerIcon == 'local_fire_department'
+                                          ? Icons.local_fire_department_rounded
+                                          : widget.store.newsBannerIcon == 'lock_open'
+                                              ? Icons.lock_open_rounded
+                                              : Icons.campaign_rounded,
                                   color: AxoColors.tertiary,
                                   size: 20,
                                 ),
@@ -195,7 +201,7 @@ class _AxoShellScreenState extends State<AxoShellScreen> {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Text(
-                                        '¡NUEVA MASCOTA DESBLOQUEADA!',
+                                        widget.store.newsBannerTitle!,
                                         style: AxoColors.pixel(
                                           size: 9.5,
                                           color: AxoColors.tertiary,
@@ -203,7 +209,7 @@ class _AxoShellScreenState extends State<AxoShellScreen> {
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        'Ya podés usar a ${widget.store.newlyUnlockedPetName} en Ajustes → Mascotas.',
+                                        widget.store.newsBannerMessage ?? '',
                                         style: AxoColors.jakarta(
                                           size: 11.5,
                                           color: AxoColors.onSurface,

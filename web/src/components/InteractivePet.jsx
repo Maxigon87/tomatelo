@@ -184,7 +184,7 @@ export function InteractivePet({
     if (!drinkEvent || !drinkEvent.key) return undefined;
     if (drinkTimerRef.current) clearTimeout(drinkTimerRef.current);
     const variant = drinkEvent.variant || 'drink';
-    const durMs = variant === 'bonk' ? 1560 : variant === 'shower' ? 1020 : 930;
+    const durMs = variant === 'bonk' ? 2550 : variant === 'shower' ? 2050 : 1800;
     setActiveDrink(drinkEvent);
     aiRef.current.waitUntil = Math.max(aiRef.current.waitUntil, performance.now() + durMs + 60);
 

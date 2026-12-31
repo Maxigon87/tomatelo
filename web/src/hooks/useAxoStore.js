@@ -1077,6 +1077,36 @@ export function useAxoStore() {
     lastAnnouncedStreakRef.current = streakDays;
   }, [accountUid, cloudSyncedUid, streakDays, progressPercent, todayKey]);
 
+  // Escucha en tiempo real de cambios remotos (ej. vidas o mascotas desde Panel Admin)
+  useEffect(() => {
+    if (!accountUid || cloudSyncedUid !== accountUid) return undefined;
+    const unsub = onSnapshot(doc(db, 'axo_users', accountUid), (snap) => {
+      if (!snap.exists()) return;
+      const remote = snap.data() || {};
+      setState((prev) => {
+        const nextLives =
+          typeof remote.streakLives === 'number'
+            ? Math.min(5, Math.max(0, remote.streakLives))
+            : prev.streakLives;
+        const nextPets = Array.isArray(remote.unlockedPets)
+          ? remote.unlockedPets
+          : prev.unlockedPets;
+        if (
+          nextLives === prev.streakLives &&
+          JSON.stringify(nextPets) === JSON.stringify(prev.unlockedPets)
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          streakLives: nextLives,
+          unlockedPets: nextPets,
+        };
+      });
+    });
+    return () => unsub();
+  }, [accountUid, cloudSyncedUid]);
+
   // Clima automático del día por IP + Open-Meteo (sin permisos de ubicación, 1 vez por día)
   useEffect(() => {
     if (!accountUid || cloudSyncedUid !== accountUid || state.climateAuto === false) return;

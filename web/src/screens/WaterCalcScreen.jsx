@@ -10,6 +10,7 @@ export function WaterCalcScreen({ store, onBack }) {
   const [sex, setSex] = useState(state.userSex || state.humanGender || 'male');
   const [activity, setActivity] = useState(state.activityBonus);
   const [climate, setClimate] = useState(state.climateMode || 'normal');
+  const [climateAuto, setClimateAuto] = useState(state.climateAuto !== false);
   const [customGoalMl, setCustomGoalMl] = useState(
     Number.isFinite(Number(state.customGoalMl)) && Number(state.customGoalMl) >= 1000
       ? Math.round(Number(state.customGoalMl) / 100) * 100
@@ -19,6 +20,7 @@ export function WaterCalcScreen({ store, onBack }) {
   const [botella, setBotella] = useState(state.presetBotella);
   const [termo, setTermo] = useState(state.presetTermo);
   const [savedMsg, setSavedMsg] = useState(false);
+  const [vesselErrors, setVesselErrors] = useState({ vaso: '', botella: '', termo: '' });
   const [showUnsavedModal, setShowUnsavedModal] = useState(false);
 
   const recommendedGoalMl = useMemo(() => {
@@ -45,6 +47,7 @@ export function WaterCalcScreen({ store, onBack }) {
     sex !== (state.userSex || state.humanGender || 'male') ||
     Number(activity) !== Number(state.activityBonus) ||
     climate !== (state.climateMode || 'normal') ||
+    climateAuto !== (state.climateAuto !== false) ||
     customGoalMl !== storedCustom ||
     Number(vaso) !== Number(state.presetVaso) ||
     Number(botella) !== Number(state.presetBotella) ||
@@ -59,19 +62,32 @@ export function WaterCalcScreen({ store, onBack }) {
   };
 
   const handleSave = () => {
+    const v = Number(vaso) || 250;
+    const b = Number(botella) || 500;
+    const t = Number(termo) || 750;
+    const errors = {
+      vaso: v > 1000 ? '¡Eso ya es una pecera, no un vaso! Máx 1000 ml.' : '',
+      botella: b > 3000 ? '¿Más de 3 L? ¡Ni que fuera un bidón! Máx 3000 ml.' : '',
+      termo: t > 3000 ? '¡No entra tanta agua en un termo! Máx 3000 ml.' : '',
+    };
+    setVesselErrors(errors);
+    if (errors.vaso || errors.botella || errors.termo) {
+      return;
+    }
     updateField({
       weightKg: Math.max(30, Number(weight) || 68),
       heightCm: Math.max(120, Number(height) || 172),
       userSex: sex,
       activityBonus: Number(activity) || 0,
       climateMode: climate,
+      climateAuto,
       customGoalMl:
         customGoalMl !== null && customGoalMl >= 1000
           ? Math.max(1000, Math.min(6000, Math.round(customGoalMl / 100) * 100))
           : null,
-      presetVaso: Math.max(50, Number(vaso) || 250),
-      presetBotella: Math.max(50, Number(botella) || 500),
-      presetTermo: Math.max(50, Number(termo) || 750),
+      presetVaso: Math.max(50, Math.min(1000, v)),
+      presetBotella: Math.max(50, Math.min(3000, b)),
+      presetTermo: Math.max(50, Math.min(3000, t)),
     });
     setSavedMsg(true);
   };
@@ -224,22 +240,31 @@ export function WaterCalcScreen({ store, onBack }) {
 
           <div className="flex flex-col gap-2">
             <span className="font-label text-body-md text-on-surface">Clima habitual</span>
-            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Clima habitual">
+            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Clima habitual">
               {[
+                { id: 'auto', label: 'Auto (Clima)' },
                 { id: 'normal', label: 'Normal' },
                 { id: 'heat', label: 'Verano / Calor' },
               ].map((opt) => {
-                const active = climate === opt.id;
+                const active =
+                  opt.id === 'auto'
+                    ? climateAuto
+                    : !climateAuto && climate === opt.id;
                 return (
                   <button
                     key={opt.id}
                     type="button"
                     aria-pressed={active}
                     onClick={() => {
-                      setClimate(opt.id);
+                      if (opt.id === 'auto') {
+                        setClimateAuto(true);
+                      } else {
+                        setClimateAuto(false);
+                        setClimate(opt.id);
+                      }
                       setSavedMsg(false);
                     }}
-                    className={`mc-btn py-2 px-2 font-pixel text-[10px] ${
+                    className={`mc-btn py-2 px-1.5 font-pixel text-[9px] ${
                       active ? 'mc-btn-primary' : 'text-on-surface-variant'
                     }`}
                   >
@@ -321,9 +346,15 @@ export function WaterCalcScreen({ store, onBack }) {
                 onChange={(e) => {
                   setVaso(e.target.value);
                   setSavedMsg(false);
+                  if (vesselErrors.vaso) setVesselErrors((prev) => ({ ...prev, vaso: '' }));
                 }}
                 className="mc-input w-full px-2.5 py-2 font-mono text-mono-sm text-on-surface tabular-nums"
               />
+              {vesselErrors.vaso && (
+                <span className="font-body text-[11px] leading-tight text-error">
+                  {vesselErrors.vaso}
+                </span>
+              )}
             </label>
 
             <label className="flex flex-col gap-1.5">
@@ -336,9 +367,15 @@ export function WaterCalcScreen({ store, onBack }) {
                 onChange={(e) => {
                   setBotella(e.target.value);
                   setSavedMsg(false);
+                  if (vesselErrors.botella) setVesselErrors((prev) => ({ ...prev, botella: '' }));
                 }}
                 className="mc-input w-full px-2.5 py-2 font-mono text-mono-sm text-on-surface tabular-nums"
               />
+              {vesselErrors.botella && (
+                <span className="font-body text-[11px] leading-tight text-error">
+                  {vesselErrors.botella}
+                </span>
+              )}
             </label>
 
             <label className="flex flex-col gap-1.5">
@@ -351,9 +388,15 @@ export function WaterCalcScreen({ store, onBack }) {
                 onChange={(e) => {
                   setTermo(e.target.value);
                   setSavedMsg(false);
+                  if (vesselErrors.termo) setVesselErrors((prev) => ({ ...prev, termo: '' }));
                 }}
                 className="mc-input w-full px-2.5 py-2 font-mono text-mono-sm text-on-surface tabular-nums"
               />
+              {vesselErrors.termo && (
+                <span className="font-body text-[11px] leading-tight text-error">
+                  {vesselErrors.termo}
+                </span>
+              )}
             </label>
           </div>
         </section>

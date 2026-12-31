@@ -97,11 +97,21 @@ class _AxoRankingScreenState extends State<AxoRankingScreen> {
   List<LeaderboardEntry> _remoteEntries = [];
   bool _loading = true;
   String? _flashingCheerUid;
+  int _moodTick = 0;
+  Timer? _moodTimer;
 
   @override
   void initState() {
     super.initState();
     _subscribeLeaderboard();
+    _moodTimer = Timer.periodic(const Duration(milliseconds: 2600), (_) {
+      if (mounted) setState(() => _moodTick = (_moodTick + 1) % 3);
+    });
+  }
+
+  AxoMood _loopMood(int rank) {
+    const moods = [AxoMood.radiant, AxoMood.steady, AxoMood.thirsty];
+    return moods[(_moodTick + rank) % 3];
   }
 
   void _subscribeLeaderboard() {
@@ -169,6 +179,7 @@ class _AxoRankingScreenState extends State<AxoRankingScreen> {
 
   @override
   void dispose() {
+    _moodTimer?.cancel();
     _sub?.cancel();
     super.dispose();
   }
@@ -562,7 +573,7 @@ class _AxoRankingScreenState extends State<AxoRankingScreen> {
             ),
           ),
           child: AxoPixelSprite(
-            mood: user.todayPercent >= 80 ? AxoMood.radiant : AxoMood.steady,
+            mood: _loopMood(user.rank),
             petType: user.petType,
             primaryHex: user.petPrimaryColor,
             secondaryHex: user.petSecondaryColor,
@@ -571,7 +582,7 @@ class _AxoRankingScreenState extends State<AxoRankingScreen> {
             humanGender: user.humanGender,
             humanHairHex: user.humanHairColor,
             size: 42,
-            animate: place == 1,
+            animate: true,
           ),
         ),
         const SizedBox(height: 4),
@@ -685,7 +696,7 @@ class _AxoRankingScreenState extends State<AxoRankingScreen> {
               border: Border.all(color: AxoColors.outlineVariant, width: 1.5),
             ),
             child: AxoPixelSprite(
-              mood: user.todayPercent >= 80 ? AxoMood.radiant : AxoMood.steady,
+              mood: _loopMood(user.rank),
               petType: user.petType,
               primaryHex: user.petPrimaryColor,
               secondaryHex: user.petSecondaryColor,

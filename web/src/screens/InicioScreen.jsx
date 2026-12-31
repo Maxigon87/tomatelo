@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import ModalPortal from '../components/ModalPortal';
+import AdminPanelModal from '../components/AdminPanelModal';
 import { InteractivePet } from '../components/InteractivePet';
 import { PixelWaterCircle } from '../components/PixelWaterCircle';
 import { StreakBadge, PixelSwitch, ThemeToggleButton } from '../components/CommonUI';
@@ -44,6 +46,9 @@ export function InicioScreen({ store }) {
     progressPercent,
     streakDays,
     addWater,
+    todaySpreadOk,
+    recent30MinMl,
+    hasGoodPaceToday,
     undoLastWater,
     removeLogAt,
     toggleHeat,
@@ -51,7 +56,13 @@ export function InicioScreen({ store }) {
 
   const [showCustomModal, setShowCustomModal] = useState(false);
   const [showStreakModal, setShowStreakModal] = useState(false);
+  const [showAdminModal, setShowAdminModal] = useState(false);
   const [customMl, setCustomMl] = useState('350');
+  const [customError, setCustomError] = useState('');
+  const [rapidPending, setRapidPending] = useState(null);
+  const [rapidTime, setRapidTime] = useState('');
+  const [rapidNotice, setRapidNotice] = useState(false);
+  const lastQuickTapRef = useRef(0);
   const [pointerX, setPointerX] = useState(null);
   const [confettiKey, setConfettiKey] = useState(0);
   const [customPhraseIdx, setCustomPhraseIdx] = useState(null);
@@ -71,9 +82,9 @@ export function InicioScreen({ store }) {
   const streakRef = useRef(null);
   const showInicioGuide = Boolean(
     state.hasCompletedOnboarding &&
-      state.introPlayed &&
-      state.guidesAccepted &&
-      !state.guideInicioDone
+    state.introPlayed &&
+    state.guidesAccepted &&
+    !state.guideInicioDone
   );
 
   const finishInicioGuide = () => {
@@ -200,11 +211,30 @@ export function InicioScreen({ store }) {
     });
   };
 
-  const handleQuickAdd = (e, ml, label) => {
+  const commitWater = (ml, label, customTs = null, isRapid = false) => {
     if (navigator.vibrate) navigator.vibrate(15);
-    triggerPixelWaterSplash(e);
     triggerDrinkAnim(label);
-    addWater(ml, label);
+    addWater(ml, label, customTs);
+    if (isRapid) {
+      setRapidNotice(true);
+      setTimeout(() => setRapidNotice(false), 3500);
+    }
+  };
+
+  const handleQuickAdd = (e, ml, label) => {
+    const nowMs = Date.now();
+    if (nowMs - lastQuickTapRef.current < 2000) return;
+    lastQuickTapRef.current = nowMs;
+    triggerPixelWaterSplash(e);
+    if (recent30MinMl + ml > 750) {
+      const d = new Date(nowMs - 60 * 60 * 1000);
+      setRapidTime(
+        `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
+      );
+      setRapidPending({ ml, label });
+      return;
+    }
+    commitWater(ml, label);
   };
 
   const handleUndo = () => {
@@ -217,11 +247,22 @@ export function InicioScreen({ store }) {
   const handleAddCustom = (e) => {
     e.preventDefault();
     const val = parseInt(customMl, 10);
-    if (Number.isFinite(val) && val > 0) {
-      addWater(val, 'Otro');
-      triggerDrinkAnim('Otro');
-      setShowCustomModal(false);
+    if (!Number.isFinite(val) || val <= 0) return;
+    if (val > 1500) {
+      setCustomError('Máximo 1500 ml por carga. ¡Dividilo en dos tomas para hidratarte mejor!');
+      return;
     }
+    setCustomError('');
+    setShowCustomModal(false);
+    if (recent30MinMl + val > 750) {
+      const d = new Date(Date.now() - 60 * 60 * 1000);
+      setRapidTime(
+        `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
+      );
+      setRapidPending({ ml: val, label: 'Otro' });
+      return;
+    }
+    commitWater(val, 'Otro');
   };
 
   const logs = Array.isArray(state.todayLogs) ? state.todayLogs : [];
@@ -238,6 +279,19 @@ export function InicioScreen({ store }) {
           </p>
         </div>
         <div ref={streakRef} className="relative flex items-center gap-2 shrink-0">
+          {store.accountEmail === 'maxgonn7@gmail.com' && (
+            <button
+              type="button"
+              onClick={() => setShowAdminModal(true)}
+              className="mc-btn px-2 py-1.5 flex items-center gap-1 font-pixel text-[9px] text-tertiary"
+              title="Panel Admin"
+            >
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                admin_panel_settings
+              </span>
+              <span>Admin</span>
+            </button>
+          )}
           <ThemeToggleButton isDark={store.effectiveIsDarkMode} onToggle={store.toggleTheme} />
           <StreakBadge days={streakDays} onClick={() => setShowStreakModal(true)} />
         </div>
@@ -262,7 +316,7 @@ export function InicioScreen({ store }) {
               setPointerX((e.touches[0].clientX - rect.left) / rect.width);
             }}
             onTouchEnd={() => setPointerX(null)}
-            className="relative w-full h-[272px] flex flex-col items-center justify-between py-3 border-[4px] border-surface-container-highest bg-surface-container-lowest overflow-hidden"
+            className="relative w-full h-[316px] flex flex-col items-center justify-between py-3 border-[4px] border-surface-container-highest bg-[#F3DFB8] dark:bg-[#2B2318] overflow-hidden"
           >
             <PixelWaterCircle
               progress={progressRatio}
@@ -338,15 +392,14 @@ export function InicioScreen({ store }) {
                 transform: isInWater
                   ? `translateY(${Math.round((0.45 - progressRatio) * 34)}px)`
                   : shouldFloat
-                  ? `translateY(${Math.round((0.5 - progressRatio) * 10)}px)`
-                  : 'translateY(6px)',
+                    ? `translateY(${Math.round((0.5 - progressRatio) * 10)}px)`
+                    : 'translateY(6px)',
               }}
             >
               <div
                 ref={petAnchorRef}
-                className={`w-28 h-28 flex items-center justify-center transition-opacity duration-300 ${
-                  introVis.hideRealPet ? 'opacity-0 pointer-events-none' : 'opacity-100'
-                }`}
+                className={`w-28 h-28 flex items-center justify-center transition-opacity duration-300 ${introVis.hideRealPet ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                  }`}
               >
                 <InteractivePet
                   mood={isSleepTime ? 'sleep' : mood}
@@ -392,6 +445,21 @@ export function InicioScreen({ store }) {
             <p className="font-body text-body-sm font-medium text-on-surface">
               {moodText}
             </p>
+            {hasGoodPaceToday && (
+              <span className="inline-block mt-1 px-2 py-0.5 bg-primary/15 border border-primary/40 text-primary font-pixel text-[9px]">
+                ✨ Buen ritmo constante hoy
+              </span>
+            )}
+            {progressPercent >= 80 && !todaySpreadOk && (
+              <p className="mt-1 px-2 py-0.5 bg-[#643F00]/80 border border-[#FFB957] text-[#FFDDB5] font-body text-[11px]">
+                Casi listo: repartí tu hidratación en otro momento del día para asegurar la racha
+              </p>
+            )}
+            {rapidNotice && (
+              <span className="inline-block mt-1 px-2 py-0.5 bg-secondary-container border border-secondary text-on-secondary-container font-pixel text-[9px]">
+                💧 Toma rápida registrada
+              </span>
+            )}
           </button>
         </section>
 
@@ -459,17 +527,15 @@ export function InicioScreen({ store }) {
         {/* Toggle rápido: Día caluroso / Entrené */}
         <section aria-label="Ajuste de meta por calor o ejercicio" className="w-full">
           <div
-            className={`mc-panel flex items-center justify-between gap-4 px-3.5 py-3 w-full transition-all duration-300 ${
-              state.heatActiveToday ? 'heat-glow-breathe' : ''
-            }`}
+            className={`mc-panel flex items-center justify-between gap-4 px-3.5 py-3 w-full transition-all duration-300 ${state.heatActiveToday ? 'heat-glow-breathe' : ''
+              }`}
           >
             <div className="flex items-center gap-3">
               <span
-                className={`inline-flex items-center justify-center w-9 h-9 bg-surface-container-high border-2 text-tertiary shrink-0 transition-all duration-300 ${
-                  state.heatActiveToday
+                className={`inline-flex items-center justify-center w-9 h-9 bg-surface-container-high border-2 text-tertiary shrink-0 transition-all duration-300 ${state.heatActiveToday
                     ? 'border-tertiary/70 shadow-[0_0_10px_rgba(255,185,87,0.28)]'
                     : 'border-outline-variant'
-                }`}
+                  }`}
                 aria-hidden="true"
               >
                 <span className="material-symbols-outlined text-title-md">wb_sunny</span>
@@ -513,8 +579,8 @@ export function InicioScreen({ store }) {
                 {logs.length === 0
                   ? 'Sin tomas'
                   : logs.length === 1
-                  ? '1 toma'
-                  : `${logs.length} tomas`}
+                    ? '1 toma'
+                    : `${logs.length} tomas`}
               </span>
               <span
                 className="material-symbols-outlined text-[18px] text-on-surface-variant transition-transform duration-200"
@@ -527,9 +593,8 @@ export function InicioScreen({ store }) {
           </button>
 
           <div
-            className={`grid transition-all duration-300 ease-in-out ${
-              historyOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'
-            }`}
+            className={`grid transition-all duration-300 ease-in-out ${historyOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+              }`}
           >
             <div className="overflow-hidden">
               <div className="mc-panel p-3 flex flex-col gap-2">
@@ -577,48 +642,148 @@ export function InicioScreen({ store }) {
 
       {/* Modal + OTRO (Personalizado) */}
       {showCustomModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-5"
-        >
-          <form
-            onSubmit={handleAddCustom}
-            className="mc-panel w-full max-w-[320px] p-5 flex flex-col gap-4 screen-anim-right"
+        <ModalPortal>
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 w-screen h-screen z-[100] flex items-center justify-center bg-black/70 px-5"
           >
-            <h2 className="font-pixel text-[14px] text-on-surface">Cantidad personalizada</h2>
-            <label className="flex flex-col gap-1.5">
-              <span className="font-body text-body-sm text-on-surface-variant">
-                Mililitros (ml)
-              </span>
-              <input
-                type="number"
-                min="10"
-                max="3000"
-                step="10"
-                autoFocus
-                value={customMl}
-                onChange={(e) => setCustomMl(e.target.value)}
-                className="mc-input w-full px-3 py-2.5 font-mono text-mono-lg text-on-surface text-center"
-              />
-            </label>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => setShowCustomModal(false)}
-                className="mc-btn py-2.5 font-pixel text-[10px] text-on-surface-variant"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                className="mc-btn mc-btn-primary py-2.5 font-pixel text-[10px]"
-              >
-                AGREGAR
-              </button>
+            <form
+              onSubmit={handleAddCustom}
+              className="mc-panel w-full max-w-[320px] p-5 flex flex-col gap-4 screen-anim-right"
+            >
+              <h2 className="font-pixel text-[14px] text-on-surface">Cantidad personalizada</h2>
+              <label className="flex flex-col gap-1.5">
+                <span className="font-body text-body-sm text-on-surface-variant">
+                  Mililitros (ml)
+                </span>
+                <input
+                  type="number"
+                  min="10"
+                  max="3000"
+                  step="10"
+                  autoFocus
+                  value={customMl}
+                  onChange={(e) => {
+                    setCustomMl(e.target.value);
+                    if (customError) setCustomError('');
+                  }}
+                  className="mc-input w-full px-3 py-2.5 font-mono text-mono-lg text-on-surface text-center"
+                />
+              </label>
+              {customError && (
+                <p className="font-body text-[12px] text-error bg-error/10 border border-error/40 px-2.5 py-1.5">
+                  {customError}
+                </p>
+              )}
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowCustomModal(false)}
+                  className="mc-btn py-2.5 font-pixel text-[10px] text-on-surface-variant"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="mc-btn mc-btn-primary py-2.5 font-pixel text-[10px]"
+                >
+                  AGREGAR
+                </button>
+              </div>
+            </form>
+          </div>
+        </ModalPortal>
+      )}
+
+      {/* Modal de Cooldown suave (> 750 ml en 30 min) */}
+      {rapidPending && (
+        <ModalPortal>
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 w-screen h-screen z-[100] flex items-center justify-center bg-black/75 px-4"
+          >
+            <div className="mc-panel w-full max-w-[350px] p-5 flex flex-col gap-3.5 screen-anim-right">
+              <h2 className="font-pixel text-[13px] text-primary">
+                💧 ¡Ey, más despacio!
+              </h2>
+              <p className="font-body text-body-sm text-on-surface leading-snug">
+                Tu cuerpo absorbe mejor el agua de a poco. ¿Te lo tomaste recién o estás anotando algo de antes?
+              </p>
+
+              <div className="mc-panel-low p-3 flex flex-col gap-2">
+                <span className="font-pixel text-[9px] text-on-surface-variant">
+                  FUE DE ANTES (ELEGIR HORA)
+                </span>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {[1, 2, 3].map((hrs) => (
+                    <button
+                      key={hrs}
+                      type="button"
+                      onClick={() => {
+                        const ts = Date.now() - hrs * 60 * 60 * 1000;
+                        commitWater(rapidPending.ml, rapidPending.label, ts, false);
+                        setRapidPending(null);
+                      }}
+                      className="mc-btn py-1.5 px-1 font-pixel text-[9px] text-primary"
+                    >
+                      Hace {hrs} h
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2 mt-1">
+                  <input
+                    type="time"
+                    value={rapidTime}
+                    onChange={(e) => setRapidTime(e.target.value)}
+                    className="mc-input flex-1 px-2 py-1.5 font-mono text-mono-sm text-on-surface"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const [hh, mm] = (rapidTime || '12:00').split(':').map(Number);
+                      const now = new Date();
+                      const chosen = new Date(
+                        now.getFullYear(),
+                        now.getMonth(),
+                        now.getDate(),
+                        hh || 0,
+                        mm || 0,
+                      );
+                      const ts = chosen.getTime() > now.getTime() ? now.getTime() : chosen.getTime();
+                      commitWater(rapidPending.ml, rapidPending.label, ts, false);
+                      setRapidPending(null);
+                    }}
+                    className="mc-btn mc-btn-primary px-3 py-1.5 font-pixel text-[9px]"
+                  >
+                    USAR HORA
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRapidPending(null)}
+                  className="mc-btn flex-1 py-2 font-pixel text-[9px] text-on-surface-variant"
+                >
+                  CANCELAR
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    commitWater(rapidPending.ml, rapidPending.label, null, true);
+                    setRapidPending(null);
+                  }}
+                  className="mc-btn flex-1 py-2 font-pixel text-[9px] text-secondary"
+                >
+                  SÍ, RECIÉN
+                </button>
+              </div>
             </div>
-          </form>
-        </div>
+          </div>
+        </ModalPortal>
       )}
       <StreakModal
         open={showStreakModal}
@@ -668,6 +833,7 @@ export function InicioScreen({ store }) {
           onSkip={finishInicioGuide}
         />
       )}
+      <AdminPanelModal open={showAdminModal} onClose={() => setShowAdminModal(false)} />
     </>
   );
 }

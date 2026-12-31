@@ -8,6 +8,7 @@ import 'package:tomatelo/widgets/axo_pixel_sprite.dart';
 import 'package:tomatelo/widgets/interactive_pet.dart';
 import 'package:tomatelo/widgets/pixel_water_circle.dart';
 import 'package:tomatelo/widgets/pixel_water_splash.dart';
+import 'axo_admin_screen.dart';
 
 class AxoInicioScreen extends StatefulWidget {
   final AxoStore store;
@@ -126,6 +127,16 @@ class _AxoInicioScreenState extends State<AxoInicioScreen> {
           TextButton(
             onPressed: () {
               final val = int.tryParse(ctrl.text);
+              if (val != null && val > 1500) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Máximo 1500 ml por carga. ¡Dividilo en dos tomas para hidratarte mejor!',
+                    ),
+                  ),
+                );
+                return;
+              }
               Navigator.of(ctx).pop(val);
             },
             child: Text(
@@ -138,9 +149,98 @@ class _AxoInicioScreenState extends State<AxoInicioScreen> {
     );
     ctrl.dispose();
     if (result != null && result > 0) {
-      _triggerDrink('Otro');
-      await store.addWater(result, label: 'Otro');
+      await _handleWaterAttempt(result, 'Otro');
     }
+  }
+
+  int _lastQuickTapMs = 0;
+
+  Future<void> _handleWaterAttempt(
+    int ml,
+    String label, {
+    bool isQuick = false,
+  }) async {
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    if (isQuick) {
+      if (nowMs - _lastQuickTapMs < 2000) return;
+      _lastQuickTapMs = nowMs;
+    }
+    if (store.recent30MinMl + ml <= 750) {
+      _triggerDrink(label);
+      await store.addWater(ml, label: label);
+      return;
+    }
+    if (!mounted) return;
+    final choice = await showDialog<int?>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AxoColors.surfaceContainerHigh,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.zero,
+          side: BorderSide(color: AxoColors.primary, width: 2),
+        ),
+        title: Text(
+          '💧 ¡Ey, más despacio!',
+          style: AxoColors.pixel(size: 12, color: AxoColors.primary),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Tu cuerpo absorbe mejor el agua de a poco. ¿Te lo tomaste recién o estás anotando algo de antes?',
+              style: AxoColors.jakarta(size: 12.5, color: AxoColors.onSurface),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'FUE DE ANTES (ELEGIR HORA)',
+              style: AxoColors.pixel(size: 9, color: AxoColors.onSurfaceVariant),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [1, 2, 3].map((hrs) {
+                return Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(right: hrs < 3 ? 6 : 0),
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(ctx).pop(
+                        nowMs - hrs * 60 * 60 * 1000,
+                      ),
+                      child: Text(
+                        'Hace $hrs h',
+                        style: AxoColors.pixel(size: 8.5),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(-1),
+            child: Text(
+              'Cancelar',
+              style: AxoColors.jakarta(
+                size: 12,
+                color: AxoColors.onSurfaceVariant,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(0),
+            child: Text(
+              'Sí, recién',
+              style: AxoColors.pixel(size: 10, color: AxoColors.secondary),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (choice == null || choice == -1) return;
+    _triggerDrink(label);
+    await store.addWater(ml, label: label, customTs: choice == 0 ? null : choice);
   }
 
   @override
@@ -214,6 +314,39 @@ class _AxoInicioScreenState extends State<AxoInicioScreen> {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (store.accountEmail == 'maxgonn7@gmail.com') ...[
+                        McButton(
+                          baseColor: AxoColors.surfaceContainer,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 6,
+                          ),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const AxoAdminScreen(),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.admin_panel_settings_rounded,
+                                size: 15,
+                                color: AxoColors.tertiary,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                'Admin',
+                                style: AxoColors.pixel(
+                                  size: 9,
+                                  color: AxoColors.tertiary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
                       AxoThemeToggleButton(
                         isDarkMode: store.effectiveIsDarkMode,
                         onToggle: store.toggleTheme,
@@ -522,10 +655,11 @@ class _AxoInicioScreenState extends State<AxoInicioScreen> {
                       icon: Icons.local_drink_outlined,
                       mlText: '+${store.presetVaso} ml',
                       label: 'Vaso',
-                      onAdd: () {
-                        _triggerDrink('Vaso');
-                        store.addWater(store.presetVaso, label: 'Vaso');
-                      },
+                      onAdd: () => _handleWaterAttempt(
+                        store.presetVaso,
+                        'Vaso',
+                        isQuick: true,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -534,10 +668,11 @@ class _AxoInicioScreenState extends State<AxoInicioScreen> {
                       icon: Icons.water_drop_outlined,
                       mlText: '+${store.presetBotella} ml',
                       label: 'Botella',
-                      onAdd: () {
-                        _triggerDrink('Botella');
-                        store.addWater(store.presetBotella, label: 'Botella');
-                      },
+                      onAdd: () => _handleWaterAttempt(
+                        store.presetBotella,
+                        'Botella',
+                        isQuick: true,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -546,10 +681,11 @@ class _AxoInicioScreenState extends State<AxoInicioScreen> {
                       icon: Icons.sports_bar_outlined,
                       mlText: '+${store.presetTermo} ml',
                       label: 'Termo',
-                      onAdd: () {
-                        _triggerDrink('Termo');
-                        store.addWater(store.presetTermo, label: 'Termo');
-                      },
+                      onAdd: () => _handleWaterAttempt(
+                        store.presetTermo,
+                        'Termo',
+                        isQuick: true,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),

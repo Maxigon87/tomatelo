@@ -65,7 +65,7 @@ function createSeededState(email = '') {
     ? rawName.charAt(0).toUpperCase() + rawName.slice(1)
     : 'Sofía';
 
-  return {
+return {
     userName: defaultName,
     weightKg: 68,
     heightCm: 172,
@@ -128,7 +128,7 @@ function loadStateForEmail(email) {
       const parsed = JSON.parse(saved);
       const todayKey = formatDateKey(new Date());
       const isSameDay = parsed.heatDate === todayKey;
-      return {
+    return {
         ...createSeededState(email),
         ...parsed,
         heatDate: todayKey,
@@ -285,16 +285,16 @@ export function useAxoStore() {
   const recoverPassword = useCallback(async (email) => {
     const cleanEmail = (email || '').trim().toLowerCase();
     if (!cleanEmail.includes('@') || !cleanEmail.includes('.')) {
-      return { ok: false, message: 'Escribe tu correo arriba para recuperar tu contraseña.' };
+    return { ok: false, message: 'Escribe tu correo arriba para recuperar tu contraseña.' };
     }
     try {
       await sendPasswordResetEmail(auth, cleanEmail);
-      return {
+    return {
         ok: true,
         message: `Enviamos las instrucciones de recuperación a ${cleanEmail}.`,
       };
     } catch (e) {
-      return {
+    return {
         ok: false,
         message: e?.message || 'No se pudo enviar el correo de recuperación.',
       };
@@ -420,13 +420,59 @@ export function useAxoStore() {
     return found ? found.name : 'Axo';
   }, [state.petName, state.petType, state.userName]);
 
+  const todaySpreadOk = useMemo(() => {
+    const logs = Array.isArray(state.todayLogs) ? state.todayLogs : [];
+    if (logs.length < 2) return false;
+    const now = new Date();
+    const times = logs
+      .map((l) => {
+        if (typeof l.ts === 'number' && Number.isFinite(l.ts)) return l.ts;
+        const [hh, mm] = String(l.time || '00:00').split(':').map(Number);
+        return new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh || 0, mm || 0).getTime();
+      })
+      .sort((a, b) => a - b);
+    return times[times.length - 1] - times[0] >= 60 * 60 * 1000;
+  }, [state.todayLogs]);
+
+  const recent30MinMl = useMemo(() => {
+    const logs = Array.isArray(state.todayLogs) ? state.todayLogs : [];
+    const nowMs = Date.now();
+    const cutoff = nowMs - 30 * 60 * 1000;
+    return logs.reduce((acc, l) => {
+      const ts = typeof l.ts === 'number' ? l.ts : 0;
+      return ts >= cutoff && ts <= nowMs ? acc + (Number(l.ml) || 0) : acc;
+    }, 0);
+  }, [state.todayLogs]);
+
+  const hasGoodPaceToday = useMemo(() => {
+    const logs = Array.isArray(state.todayLogs) ? state.todayLogs : [];
+    if (logs.length < 3) return false;
+    const now = new Date();
+    const times = logs
+      .map((l) => {
+        if (typeof l.ts === 'number' && Number.isFinite(l.ts)) return l.ts;
+        const [hh, mm] = String(l.time || '00:00').split(':').map(Number);
+        return new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh || 0, mm || 0).getTime();
+      })
+      .sort((a, b) => a - b);
+    let spacedCount = 1;
+    let lastTs = times[0];
+    for (let i = 1; i < times.length; i++) {
+      if (times[i] - lastTs >= 60 * 60 * 1000) {
+        spacedCount++;
+        lastTs = times[i];
+      }
+    }
+    return spacedCount >= 3;
+  }, [state.todayLogs]);
+
   const streakDays = useMemo(() => {
     const now = new Date();
     const cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const savedSet = new Set(Array.isArray(state.savedDates) ? state.savedDates : []);
     let count = 0;
     const todayIso = formatDateKey(cursor);
-    if ((state.dailyIntakeByDate[todayIso] || 0) >= Math.round(effectiveGoalMl * 0.8)) {
+    if ((state.dailyIntakeByDate[todayIso] || 0) >= Math.round(effectiveGoalMl * 0.8) && todaySpreadOk) {
       count++;
     }
     cursor.setDate(cursor.getDate() - 1);
@@ -507,7 +553,7 @@ export function useAxoStore() {
           setState((prev) => {
             const prevSaved = Array.isArray(prev.savedDates) ? prev.savedDates : [];
             const nextSaved = Array.from(new Set([...prevSaved, ...missed]));
-            return {
+          return {
               ...prev,
               savedDates: nextSaved,
               streakLives: Math.max(0, (Number(prev.streakLives) || 0) - missed.length),
@@ -559,12 +605,14 @@ export function useAxoStore() {
     return formatMin(slot);
   }, [state.remindersEnabled, state.wakeTime, state.sleepTime, state.reminderFrequency]);
 
-  const addWater = useCallback((ml, label = 'Otro') => {
+  const addWater = useCallback((ml, label = 'Otro', customTs = null) => {
     const amount = Number(ml) || 0;
     if (amount <= 0) return;
     const now = new Date();
+    const ts = typeof customTs === 'number' && Number.isFinite(customTs) ? customTs : now.getTime();
+    const logDate = new Date(ts);
     const tk = formatDateKey(now);
-    const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const time = `${String(logDate.getHours()).padStart(2, '0')}:${String(logDate.getMinutes()).padStart(2, '0')}`;
     setState((prev) => {
       const prevIntake = prev.dailyIntakeByDate[tk] || 0;
       const prevLogs = Array.isArray(prev.todayLogs) ? prev.todayLogs : [];
@@ -576,7 +624,7 @@ export function useAxoStore() {
           [tk]: prevIntake + amount,
         },
         todayHistoryStack: [...prev.todayHistoryStack, amount],
-        todayLogs: [...prevLogs, { ml: amount, label, time }],
+        todayLogs: [...prevLogs, { ml: amount, label, time, ts }],
       };
     });
   }, []);
@@ -590,7 +638,7 @@ export function useAxoStore() {
       const nextLogs = Array.isArray(prev.todayLogs) ? [...prev.todayLogs] : [];
       if (nextLogs.length > 0) nextLogs.pop();
       const prevIntake = prev.dailyIntakeByDate[tk] || 0;
-      return {
+    return {
         ...prev,
         dailyIntakeByDate: {
           ...prev.dailyIntakeByDate,
@@ -613,7 +661,7 @@ export function useAxoStore() {
       const stackIdx = nextStack.lastIndexOf(removed.ml);
       if (stackIdx !== -1) nextStack.splice(stackIdx, 1);
       const prevIntake = prev.dailyIntakeByDate[tk] || 0;
-      return {
+    return {
         ...prev,
         dailyIntakeByDate: {
           ...prev.dailyIntakeByDate,
@@ -706,13 +754,13 @@ export function useAxoStore() {
     const tk = formatDateKey(new Date());
     setState((prev) => {
       if (prev.themeAutoMode) {
-        return {
+      return {
           ...prev,
           themeOverrideDate: tk,
           themeOverrideDark: !effectiveIsDarkMode,
         };
       }
-      return { ...prev, isDarkMode: !prev.isDarkMode };
+    return { ...prev, isDarkMode: !prev.isDarkMode };
     });
   }, [effectiveIsDarkMode]);
 
@@ -761,6 +809,9 @@ export function useAxoStore() {
     petDisplayName,
     streakDays,
     bestStreakDays,
+    todaySpreadOk,
+    recent30MinMl,
+    hasGoodPaceToday,
     progressPercent,
     todayKey,
   ]);
@@ -779,7 +830,7 @@ export function useAxoStore() {
         const items = snap.docs.map((d) => {
           const raw = d.data() || {};
           const isToday = raw.todayDate === tk;
-          return {
+        return {
             uid: d.id,
             displayName: raw.displayName || 'Jugador',
             petType: raw.petType || 'droplet',
@@ -840,7 +891,7 @@ export function useAxoStore() {
             ? prev.cheersSentUids
             : [];
         if (prevList.includes(targetUid)) return prev;
-        return {
+      return {
           ...prev,
           cheersSentDate: tk,
           cheersSentUids: [...prevList, targetUid],
@@ -912,6 +963,9 @@ export function useAxoStore() {
     state.petType,
     streakDays,
     bestStreakDays,
+    todaySpreadOk,
+    recent30MinMl,
+    hasGoodPaceToday,
   ]);
 
   const unlockedSkinsSet = useMemo(() => {
@@ -969,16 +1023,34 @@ export function useAxoStore() {
     state.unlockedSkins,
     streakDays,
     bestStreakDays,
+    todaySpreadOk,
+    recent30MinMl,
+    hasGoodPaceToday,
   ]);
 
   // Noticias de logros: racha del día cumplida (80%+) y niveles Bronce (10), Plata (20), Oro (30)
+  // Persistido en localStorage por cuenta para que cada logro salga UNA sola vez
   useEffect(() => {
     if (!accountUid || cloudSyncedUid !== accountUid) return;
+    const storageKey = `axo_announced_${accountUid}`;
+    let saved = { tiers: [], todayKey: '' };
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) saved = { ...saved, ...JSON.parse(raw) };
+    } catch {
+      // ignore
+    }
+
     const tier =
       streakDays >= 30 ? 'Oro' : streakDays >= 20 ? 'Plata' : streakDays >= 10 ? 'Bronce' : '';
-    if (tier && tier !== lastAnnouncedTierRef.current && streakDays > lastAnnouncedStreakRef.current) {
-      lastAnnouncedTierRef.current = tier;
+    if (tier && !saved.tiers.includes(tier) && streakDays > lastAnnouncedStreakRef.current) {
+      saved.tiers = [...saved.tiers, tier];
       lastAnnouncedStreakRef.current = streakDays;
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(saved));
+      } catch {
+        // ignore
+      }
       setNewsBanner({
         title: `¡LOGRO: RACHA ${tier.toUpperCase()}!`,
         message: `Alcanzaste ${streakDays} días seguidos de hidratación.`,
@@ -987,8 +1059,13 @@ export function useAxoStore() {
       const t = setTimeout(() => setNewsBanner(null), 5000);
       return () => clearTimeout(t);
     }
-    if (progressPercent >= 80 && announcedTodayStreakRef.current !== todayKey && streakDays > 0) {
-      announcedTodayStreakRef.current = todayKey;
+    if (progressPercent >= 80 && saved.todayKey !== todayKey && streakDays > 0) {
+      saved.todayKey = todayKey;
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(saved));
+      } catch {
+        // ignore
+      }
       setNewsBanner({
         title: '¡RACHA DEL DÍA CUMPLIDA!',
         message: `Llegaste al ${progressPercent}% hoy. ¡Llevás ${streakDays} ${streakDays === 1 ? 'día' : 'días'}!`,
@@ -999,6 +1076,70 @@ export function useAxoStore() {
     }
     lastAnnouncedStreakRef.current = streakDays;
   }, [accountUid, cloudSyncedUid, streakDays, progressPercent, todayKey]);
+
+  // Clima automático del día por IP + Open-Meteo (sin permisos de ubicación, 1 vez por día)
+  useEffect(() => {
+    if (!accountUid || cloudSyncedUid !== accountUid || state.climateAuto === false) return;
+    const cacheKey = `axo_weather_cache_${accountUid}`;
+    try {
+      const raw = localStorage.getItem(cacheKey);
+      if (raw) {
+        const cached = JSON.parse(raw);
+        if (cached && cached.date === todayKey) return;
+      }
+    } catch {
+      // ignore
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const ipRes = await fetch('https://ipwho.is/');
+        if (!ipRes.ok) return;
+        const ipData = await ipRes.json();
+        if (!ipData || ipData.success === false) return;
+        const lat = Number(ipData.latitude);
+        const lon = Number(ipData.longitude);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+
+        const wRes = await fetch(
+          `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max&current=temperature_2m&timezone=auto&forecast_days=1`,
+        );
+        if (!wRes.ok) return;
+        const wData = await wRes.json();
+        const currentTemp = Number(wData?.current?.temperature_2m);
+        const maxTemp = Number(wData?.daily?.temperature_2m_max?.[0]);
+        const refTemp = Number.isFinite(maxTemp)
+          ? Math.max(maxTemp, Number.isFinite(currentTemp) ? currentTemp : maxTemp)
+          : currentTemp;
+        if (!Number.isFinite(refTemp) || cancelled) return;
+
+        const nextClimate = refTemp >= 30 ? 'heat' : 'normal';
+        try {
+          localStorage.setItem(
+            cacheKey,
+            JSON.stringify({
+              date: todayKey,
+              temp: Math.round(refTemp),
+              city: ipData.city || '',
+              mode: nextClimate,
+            }),
+          );
+        } catch {
+          // ignore
+        }
+        setState((prev) =>
+          prev.climateMode === nextClimate ? prev : { ...prev, climateMode: nextClimate },
+        );
+      } catch {
+        // Silencioso si no hay internet o falla la API
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [accountUid, cloudSyncedUid, todayKey, state.climateAuto]);
 
   return {
     isAuthenticated: Boolean(accountEmail),
@@ -1031,6 +1172,9 @@ export function useAxoStore() {
     progressPercent,
     streakDays,
     bestStreakDays,
+    todaySpreadOk,
+    recent30MinMl,
+    hasGoodPaceToday,
     streakLives: Math.min(5, Math.max(0, Number(state.streakLives ?? 2))),
     savedDates: Array.isArray(state.savedDates) ? state.savedDates : [],
     nextReminderTime,

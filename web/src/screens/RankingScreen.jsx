@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AxoSprite } from '../components/AxoSprite';
 import { StreakBadge, ThemeToggleButton } from '../components/CommonUI';
 import { triggerPixelWaterSplash } from '../utils/pixelWaterSplash';
@@ -81,6 +81,14 @@ export function RankingScreen({ store }) {
   } = store;
 
   const [justCheeredUid, setJustCheeredUid] = useState(null);
+  const [moodTick, setMoodTick] = useState(0);
+
+  useEffect(() => {
+    const id = setInterval(() => setMoodTick((t) => (t + 1) % 3), 2600);
+    return () => clearInterval(id);
+  }, []);
+
+  const getLoopMood = (rank) => ['radiant', 'steady', 'thirsty'][(moodTick + (rank || 0)) % 3];
 
   // Combinar la lista en tiempo real asegurando que el usuario actual siempre figure con su estado al instante
   const rankedUsers = useMemo(() => {
@@ -211,7 +219,7 @@ export function RankingScreen({ store }) {
           }`}
         >
           <AxoSprite
-            mood={user.todayPercent >= 80 ? 'radiant' : 'steady'}
+            mood={getLoopMood(user.rank)}
             petType={user.petType}
             primaryHex={user.petPrimaryColor}
             secondaryHex={user.petSecondaryColor}
@@ -219,7 +227,7 @@ export function RankingScreen({ store }) {
             humanSkinHex={user.humanSkinColor}
             humanGender={user.humanGender}
             humanHairHex={user.humanHairColor}
-            animate={place === 1}
+            animate={true}
           />
         </div>
 
@@ -288,7 +296,7 @@ export function RankingScreen({ store }) {
         {/* Sprite mascota activa */}
         <div className="w-10 h-10 p-0.5 bg-surface-container-lowest border border-outline-variant shrink-0">
           <AxoSprite
-            mood={user.todayPercent >= 80 ? 'radiant' : 'steady'}
+            mood={getLoopMood(user.rank)}
             petType={user.petType}
             primaryHex={user.petPrimaryColor}
             secondaryHex={user.petSecondaryColor}
@@ -296,7 +304,7 @@ export function RankingScreen({ store }) {
             humanSkinHex={user.humanSkinColor}
             humanGender={user.humanGender}
             humanHairHex={user.humanHairColor}
-            animate={false}
+            animate={true}
           />
         </div>
 

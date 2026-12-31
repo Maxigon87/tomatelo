@@ -224,13 +224,62 @@ class AxoStore extends ChangeNotifier {
     return ((currentMl / goal) * 100).round();
   }
 
+  List<int> _sortedTodayTimestamps() {
+    final now = DateTime.now();
+    final times = todayLogs.map((l) {
+      final ts = l['ts'];
+      if (ts is int) return ts;
+      final parts = (l['time']?.toString() ?? '00:00').split(':');
+      final hh = int.tryParse(parts.isNotEmpty ? parts[0] : '0') ?? 0;
+      final mm = int.tryParse(parts.length > 1 ? parts[1] : '0') ?? 0;
+      return DateTime(now.year, now.month, now.day, hh, mm)
+          .millisecondsSinceEpoch;
+    }).toList()
+      ..sort();
+    return times;
+  }
+
+  bool get todaySpreadOk {
+    final times = _sortedTodayTimestamps();
+    if (times.length < 2) return false;
+    return times.last - times.first >= 60 * 60 * 1000;
+  }
+
+  int get recent30MinMl {
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final cutoff = nowMs - 30 * 60 * 1000;
+    int sum = 0;
+    for (final l in todayLogs) {
+      final ts = l['ts'];
+      if (ts is int && ts >= cutoff && ts <= nowMs) {
+        sum += (l['ml'] as num?)?.toInt() ?? 0;
+      }
+    }
+    return sum;
+  }
+
+  bool get hasGoodPaceToday {
+    final times = _sortedTodayTimestamps();
+    if (times.length < 3) return false;
+    int spaced = 1;
+    int lastTs = times.first;
+    for (int i = 1; i < times.length; i++) {
+      if (times[i] - lastTs >= 60 * 60 * 1000) {
+        spaced++;
+        lastTs = times[i];
+      }
+    }
+    return spaced >= 3;
+  }
+
   int get streakDays {
     final now = DateTime.now();
     final goal = baseGoalMl;
     final savedSet = savedDates.toSet();
     int count = 0;
     DateTime cursor = DateTime(now.year, now.month, now.day);
-    if ((dailyIntakeByDate[dateKey(cursor)] ?? 0) >= (effectiveGoalMl * 0.8).round()) {
+    if ((dailyIntakeByDate[dateKey(cursor)] ?? 0) >= (effectiveGoalMl * 0.8).round() &&
+        todaySpreadOk) {
       count++;
     }
     cursor = cursor.subtract(const Duration(days: 1));
@@ -348,6 +397,8 @@ class AxoStore extends ChangeNotifier {
       'unlockedPets': unlockedPets,
       'unlockedSkins': unlockedSkins,
       'unlockRulesVersion': unlockRulesVersion,
+      'lastAnnouncedTier': _lastAnnouncedTier,
+      'announcedTodayStreakKey': _announcedTodayStreakKey,
     };
   }
 
@@ -442,6 +493,8 @@ class AxoStore extends ChangeNotifier {
         .map((e) => e.toString())
         .toList();
     unlockRulesVersion = (map['unlockRulesVersion'] as num?)?.toInt() ?? 1;
+    _lastAnnouncedTier = (map['lastAnnouncedTier'] as String?) ?? '';
+    _announcedTodayStreakKey = (map['announcedTodayStreakKey'] as String?) ?? '';
   }
 
   Future<void> load({bool autoAuthenticateForTest = false}) async {
@@ -910,15 +963,17 @@ class AxoStore extends ChangeNotifier {
 
   // === Acciones de Hidratación, Perfil y Mascotas ===
 
-  Future<void> addWater(int ml, {String label = 'Otro'}) async {
+  Future<void> addWater(int ml, {String label = 'Otro', int? customTs}) async {
     if (ml <= 0) return;
     final now = DateTime.now();
+    final ts = customTs ?? now.millisecondsSinceEpoch;
+    final logDt = DateTime.fromMillisecondsSinceEpoch(ts);
     final time =
-        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+        '${logDt.hour.toString().padLeft(2, '0')}:${logDt.minute.toString().padLeft(2, '0')}';
     final next = currentMl + ml;
     dailyIntakeByDate[todayKey] = next;
     todayHistoryStack.add(ml);
-    todayLogs.add({'ml': ml, 'label': label, 'time': time});
+    todayLogs.add({'ml': ml, 'label': label, 'time': time, 'ts': ts});
     notifyListeners();
     await _persist();
   }

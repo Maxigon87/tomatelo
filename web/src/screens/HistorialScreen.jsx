@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import ModalPortal from '../components/ModalPortal';
 import { StreakBadge, ThemeToggleButton } from '../components/CommonUI';
 import { formatDateKey } from '../hooks/useAxoStore';
 import { triggerScreenEntrySplash } from '../utils/pixelWaterSplash';
@@ -331,11 +332,12 @@ export function HistorialScreen({ store }) {
       </main>
 
       {editingDay && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-5"
-        >
+        <ModalPortal>
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 w-screen h-screen z-[100] flex items-center justify-center bg-black/70 px-5"
+          >
           <div className="mc-panel w-full max-w-[330px] p-5 flex flex-col gap-4 screen-anim-right">
             <div className="flex flex-col gap-1">
               <h2 className="font-pixel text-[14px] text-on-surface">
@@ -392,7 +394,8 @@ export function HistorialScreen({ store }) {
               </button>
             </div>
           </div>
-        </div>
+          </div>
+        </ModalPortal>
       )}
     </>
   );

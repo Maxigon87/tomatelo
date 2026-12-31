@@ -1,12 +1,15 @@
+import ModalPortal from './ModalPortal';
+
 export function UnsavedChangesModal({ open, onCancel, onDiscard }) {
   if (!open) return null;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-5"
-    >
+    <ModalPortal>
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="fixed inset-0 w-screen h-screen z-[100] flex items-center justify-center bg-black/70 px-5"
+      >
       <div className="mc-panel w-full max-w-[330px] p-5 flex flex-col gap-4 screen-anim-right">
         <div className="flex flex-col gap-1.5">
           <h2 className="font-pixel text-[14px] text-on-surface">
@@ -34,7 +37,8 @@ export function UnsavedChangesModal({ open, onCancel, onDiscard }) {
           </button>
         </div>
       </div>
-    </div>
+      </div>
+    </ModalPortal>
   );
 }
 

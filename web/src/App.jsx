@@ -165,7 +165,7 @@ export default function App() {
       </div>
 
       {/* Barra inferior solo en móvil */}
-      <div className="md:hidden relative z-[60]">
+      <div className="md:hidden relative z-40">
         <BottomNav activeTab={activeTab} onSelect={handleSelectTab} />
       </div>
 
@@ -175,7 +175,7 @@ export default function App() {
           role="status"
           aria-live="polite"
           onClick={store.dismissNewsBanner}
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-32px)] max-w-[360px] mc-panel !border-tertiary p-3 flex items-center gap-3 pixel-drop-in cursor-pointer shadow-[0_8px_24px_rgba(0,0,0,0.65)]"
+          className="fixed top-3 left-1/2 -translate-x-1/2 z-[110] w-[calc(100%-24px)] max-w-[380px] mc-panel !border-tertiary p-3 flex items-start gap-3 pixel-drop-in cursor-pointer shadow-[0_8px_24px_rgba(0,0,0,0.65)]"
         >
           <span className="material-symbols-outlined text-tertiary text-[22px] shrink-0" aria-hidden="true">
             {store.newsBanner.icon || 'campaign'}
@@ -184,7 +184,7 @@ export default function App() {
             <span className="font-pixel text-[10px] text-tertiary">
               {store.newsBanner.title}
             </span>
-            <span className="font-body text-body-sm text-on-surface truncate">
+            <span className="font-body text-body-sm text-on-surface leading-snug break-words">
               {store.newsBanner.message}
             </span>
           </div>

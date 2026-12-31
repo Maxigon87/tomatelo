@@ -69,7 +69,7 @@ export function StreakModal({ open, onClose, store }) {
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-5"
+      className="fixed inset-0 w-screen h-screen z-[100] flex items-center justify-center bg-black/75 px-5"
     >
       <div className="mc-panel w-full max-w-[340px] p-5 flex flex-col gap-4 screen-anim-right">
         <div className="flex items-center justify-between">
@@ -80,6 +80,12 @@ export function StreakModal({ open, onClose, store }) {
             {tierName}
           </span>
         </div>
+
+        {store.hasGoodPaceToday && (
+          <div className="px-2.5 py-1 bg-primary/15 border border-primary/40 text-primary font-pixel text-[9.5px] text-center">
+            ✨ Buen ritmo constante hoy
+          </div>
+        )}
 
         <div className="mc-panel-low p-3 flex flex-col gap-2">
           <div className="flex items-center justify-between">
